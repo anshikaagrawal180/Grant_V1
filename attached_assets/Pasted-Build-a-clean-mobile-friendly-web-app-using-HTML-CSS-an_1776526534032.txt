@@ -1,0 +1,120 @@
+Build a clean, mobile-friendly web app using HTML, CSS, 
+and JavaScript only (no backend framework needed).
+
+The app is a San Jose 311 Document Search Assistant that 
+answers questions about past reports using RAG — 
+Retrieval-Augmented Generation.
+
+The app should have:
+- A header: "San Jose 311 Document Search"
+- A subtitle: "Ask questions about past reports — 
+  the AI answers from real records, not guesswork"
+- A text area labeled "Your question" pre-filled with:
+  "Has 123 Main St been reported for illegal dumping 
+  before? Is it a repeat location?"
+- A button labeled "Search Records"
+- TWO response panels side by side (stacked on mobile):
+
+  LEFT PANEL — "Without Records"
+  Label: "AI answer from training only"
+  Background: light red/pink tint
+  Shows the AI response with no document context
+
+  RIGHT PANEL — "With Records (RAG)"
+  Label: "AI answer from your 311 database"  
+  Background: light green tint
+  Shows the AI response grounded in retrieved reports
+  Below the answer show:
+  "Retrieved: [Report ID] — [date] — [status]"
+  for each retrieved report used
+
+- A similarity score shown for each retrieved report:
+  "Match score: 0.XX"
+- A cost display at the bottom:
+  "Embedding cost: ~$0.000001 | 
+   Answer cost: ~$0.000084 | 
+   Total: ~$0.000085"
+- City of San Jose green (#1D9E75) as the primary color
+- Loading spinner on button while processing
+- No login required
+
+HARDCODE these 8 sample 311 reports as the document 
+library inside the app (no file upload needed):
+
+Report SJ-1001: Date 2026-01-12, Location 123 Main St,
+Issue illegal dumping furniture and mattresses, 
+Status resolved
+
+Report SJ-1042: Date 2026-02-28, Location 123 Main St,
+Issue construction debris and paint cans, 
+Status unresolved
+
+Report SJ-1078: Date 2026-03-05, Location 456 Oak Ave,
+Issue abandoned vehicle blocking alley,
+Status in progress
+
+Report SJ-1091: Date 2026-03-14, Location 789 Elm St,
+Issue graffiti on retaining wall,
+Status resolved
+
+Report SJ-1103: Date 2026-03-21, Location 123 Main St,
+Issue old tires and appliances dumped overnight,
+Status unresolved
+
+Report SJ-1112: Date 2026-03-28, Location 321 Pine Rd,
+Issue blocked bike lane construction debris,
+Status resolved
+
+Report SJ-1125: Date 2026-04-02, Location 654 Cedar Blvd,
+Issue illegal food vendor waste dumped on sidewalk,
+Status in progress
+
+Report SJ-1134: Date 2026-04-09, Location 456 Oak Ave,
+Issue second abandoned vehicle same alley as SJ-1078,
+Status unresolved
+
+TECHNICAL IMPLEMENTATION:
+
+This app uses a simplified in-browser RAG pipeline:
+
+Step 1 — Embed the question:
+Call OpenAI embeddings API:
+POST https://api.openai.com/v1/embeddings
+Body: { "model": "text-embedding-3-small", 
+        "input": [question text] }
+
+Step 2 — Compute similarity:
+Pre-embed all 8 reports as text strings at app load.
+When question is asked, compute cosine similarity 
+between question embedding and each report embedding.
+Retrieve top 2 reports by similarity score.
+Show match scores next to each retrieved report.
+
+Step 3 — Generate two answers:
+
+LEFT (no context):
+Call gpt-4o-mini with system prompt:
+"You are a San Jose 311 assistant."
+User message: the question
+(no documents provided)
+
+RIGHT (with RAG context):
+Call gpt-4o-mini with system prompt:
+"You are a San Jose 311 assistant. Answer using only 
+the reports provided. Be specific about report IDs, 
+dates, and status. If a location is mentioned in 
+multiple reports, flag it as a repeat location.
+
+REPORTS:
+[top 2 retrieved reports inserted here]"
+User message: the question
+
+Store the API key in a variable called OPENAI_API_KEY 
+at the top of the file.
+
+Add a banner between the panels:
+"Notice: the left panel guesses. The right panel 
+knows. Same question, different information."
+
+Add small text at the bottom:
+"DEMO ONLY — Not an official City of San Jose service"
