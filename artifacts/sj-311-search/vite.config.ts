@@ -29,7 +29,9 @@ if (!basePath) {
 export default defineConfig({
   base: basePath,
   define: {
-    "import.meta.env.VITE_OPENAI_API_KEY": JSON.stringify(process.env.OPENAI_API_KEY ?? ""),
+    "import.meta.env.VITE_OPENAI_API_KEY": JSON.stringify(
+      process.env.VITE_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY ?? "",
+    ),
   },
   plugins: [
     react(),
