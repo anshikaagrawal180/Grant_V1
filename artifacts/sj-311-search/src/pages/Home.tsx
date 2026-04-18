@@ -134,7 +134,7 @@ export default function Home() {
             <button 
               data-testid="button-search"
               onClick={handleSearch}
-              disabled={isInitializing || isSearching || !question.trim() || !!error}
+              disabled={isInitializing || isSearching || !question.trim() || reportEmbeddings.length === 0}
               className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-md font-medium transition-colors flex items-center justify-center min-w-[160px] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isInitializing ? (
