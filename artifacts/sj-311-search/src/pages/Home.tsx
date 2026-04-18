@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { REPORTS } from "@/lib/reports";
-import { embedTexts, cosineSimilarity, chatCompletion, estimateCosts } from "@/lib/rag";
+import { getApiKey, embedTexts, cosineSimilarity, chatCompletion, estimateCosts } from "@/lib/rag";
 import { Loader2 } from "lucide-react";
 
 type Results = {
@@ -21,8 +21,8 @@ export default function Home() {
   useEffect(() => {
     async function initEmbeddings() {
       try {
-        if (!import.meta.env.OPENAI_API_KEY) {
-          setError("OPENAI_API_KEY is missing in environment variables.");
+        if (!getApiKey()) {
+          setError("VITE_OPENAI_API_KEY is missing. Please set the OPENAI_API_KEY secret.");
           setIsInitializing(false);
           return;
         }
@@ -30,8 +30,9 @@ export default function Home() {
         const texts = REPORTS.map(r => `${r.id} - ${r.date} - ${r.location} - ${r.issue} - ${r.status}`);
         const embeddings = await embedTexts(texts);
         setReportEmbeddings(embeddings);
-      } catch (err: any) {
-        setError(err.message || "Failed to initialize embeddings.");
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Failed to initialize embeddings.";
+        setError(message);
       } finally {
         setIsInitializing(false);
       }
@@ -92,8 +93,9 @@ export default function Home() {
         costs
       });
       
-    } catch (err: any) {
-      setError(err.message || "An error occurred during search.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "An error occurred during search.";
+      setError(message);
     } finally {
       setIsSearching(false);
     }
@@ -159,10 +161,9 @@ export default function Home() {
               {/* Left Panel */}
               <div data-testid="panel-without-records" className="flex flex-col h-full">
                 <div className="bg-red-50 border border-red-200 rounded-xl overflow-hidden flex flex-col h-full">
-                  <div className="bg-red-100/50 border-b border-red-200 px-4 py-3">
-                    <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
-                      AI answer from training only
-                    </span>
+                  <div className="bg-red-100/50 border-b border-red-200 px-4 py-3 flex flex-col gap-1">
+                    <h2 className="font-bold text-red-900 text-sm">Without Records</h2>
+                    <span className="text-xs text-red-700">AI answer from training only</span>
                   </div>
                   <div className="p-5 flex-1 text-gray-800 leading-relaxed whitespace-pre-wrap">
                     {results.withoutRecords}
@@ -184,10 +185,9 @@ export default function Home() {
               {/* Right Panel */}
               <div data-testid="panel-with-records" className="flex flex-col h-full">
                 <div className="bg-green-50 border border-green-200 rounded-xl overflow-hidden flex flex-col h-full">
-                  <div className="bg-green-100/50 border-b border-green-200 px-4 py-3">
-                    <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                      AI answer from your 311 database
-                    </span>
+                  <div className="bg-green-100/50 border-b border-green-200 px-4 py-3 flex flex-col gap-1">
+                    <h2 className="font-bold text-green-900 text-sm">With Records (RAG)</h2>
+                    <span className="text-xs text-green-700">AI answer from your 311 database</span>
                   </div>
                   <div className="p-5 flex-1 flex flex-col gap-6">
                     <div className="text-gray-800 leading-relaxed whitespace-pre-wrap">

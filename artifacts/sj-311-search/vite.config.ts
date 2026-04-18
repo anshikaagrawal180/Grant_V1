@@ -28,7 +28,9 @@ if (!basePath) {
 
 export default defineConfig({
   base: basePath,
-  envPrefix: ["VITE_", "OPENAI_"],
+  define: {
+    "import.meta.env.VITE_OPENAI_API_KEY": JSON.stringify(process.env.OPENAI_API_KEY ?? ""),
+  },
   plugins: [
     react(),
     tailwindcss(),
