@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { REPORTS } from "@/lib/reports";
-import { getApiKey, embedTexts, cosineSimilarity, chatCompletion, estimateCosts } from "@/lib/rag";
+import { embedTexts, cosineSimilarity, chatCompletion, estimateCosts } from "@/lib/rag";
 import { Loader2 } from "lucide-react";
 
 type Results = {
@@ -21,12 +21,6 @@ export default function Home() {
   useEffect(() => {
     async function initEmbeddings() {
       try {
-        if (!getApiKey()) {
-          setError("VITE_OPENAI_API_KEY is missing. Please set the OPENAI_API_KEY secret.");
-          setIsInitializing(false);
-          return;
-        }
-        
         const texts = REPORTS.map(r => `${r.id} - ${r.date} - ${r.location} - ${r.issue} - ${r.status}`);
         const embeddings = await embedTexts(texts);
         setReportEmbeddings(embeddings);

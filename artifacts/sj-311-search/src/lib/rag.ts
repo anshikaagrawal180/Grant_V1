@@ -1,5 +1,3 @@
-const OPENAI_API_KEY = import.meta.env.VITE_OPENAI_API_KEY as string;
-
 const EMBED_COST_PER_TOKEN = 0.00000002;
 const COMPLETION_COST_PER_INPUT_TOKEN = 0.00000015;
 const COMPLETION_COST_PER_OUTPUT_TOKEN = 0.0000006;
@@ -28,15 +26,10 @@ interface ChatResponse {
   error?: { message: string };
 }
 
-export function getApiKey(): string {
-  return OPENAI_API_KEY;
-}
-
 export async function embedTexts(texts: string[]): Promise<number[][]> {
-  const res = await fetch("https://api.openai.com/v1/embeddings", {
+  const res = await fetch("/api/openai/embeddings", {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${OPENAI_API_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ model: "text-embedding-3-small", input: texts }),
@@ -59,10 +52,9 @@ export async function chatCompletion(
   systemPrompt: string,
   userMessage: string,
 ): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/openai/chat", {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${OPENAI_API_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
