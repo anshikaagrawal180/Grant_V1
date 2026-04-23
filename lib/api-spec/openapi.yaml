@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: grants
+    description: Grant Application Assistant RAG operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /grants/ask:
+    post:
+      operationId: askGrantQuestion
+      tags: [grants]
+      summary: Ask a question
+      description: Run the RAG pipeline against the grant knowledge base and return a grounded answer with sources.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskRequest"
+      responses:
+        "200":
+          description: Grounded answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AskResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /grants/documents:
+    get:
+      operationId: listGrantDocuments
+      tags: [grants]
+      summary: List documents
+      description: Returns metadata for every document currently loaded in the knowledge base.
+      responses:
+        "200":
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GrantDocument"
+    post:
+      operationId: uploadGrantDocument
+      tags: [grants]
+      summary: Upload a document
+      description: Adds a new text document to the knowledge base. The server splits it into chunks and indexes it for retrieval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadRequest"
+      responses:
+        "200":
+          description: Uploaded document metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantDocument"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /grants/stats:
+    get:
+      operationId: getGrantStats
+      tags: [grants]
+      summary: Knowledge base stats
+      description: Returns counts and quick facts about the knowledge base for the dashboard.
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantStats"
+  /grants/suggested-questions:
+    get:
+      operationId: getSuggestedQuestions
+      tags: [grants]
+      summary: Suggested questions
+      description: Returns a curated list of starter questions the user can ask.
+      responses:
+        "200":
+          description: Suggested questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
 components:
   schemas:
     HealthStatus:
@@ -33,4 +127,101 @@ components:
           type: string
       required:
         - status
-
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    AskRequest:
+      type: object
+      properties:
+        question:
+          type: string
+          minLength: 1
+      required:
+        - question
+    SourceChunk:
+      type: object
+      properties:
+        documentId:
+          type: string
+        documentTitle:
+          type: string
+        chunkIndex:
+          type: integer
+        text:
+          type: string
+        score:
+          type: number
+      required:
+        - documentId
+        - documentTitle
+        - chunkIndex
+        - text
+        - score
+    AskResponse:
+      type: object
+      properties:
+        answer:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceChunk"
+      required:
+        - answer
+        - sources
+    UploadRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        text:
+          type: string
+          minLength: 1
+      required:
+        - title
+        - text
+    GrantDocument:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        chunkCount:
+          type: integer
+        charCount:
+          type: integer
+        createdAt:
+          type: string
+        preview:
+          type: string
+      required:
+        - id
+        - title
+        - chunkCount
+        - charCount
+        - createdAt
+        - preview
+    GrantStats:
+      type: object
+      properties:
+        documentCount:
+          type: integer
+        chunkCount:
+          type: integer
+        topicCount:
+          type: integer
+        topics:
+          type: array
+          items:
+            type: string
+      required:
+        - documentCount
+        - chunkCount
+        - topicCount
+        - topics

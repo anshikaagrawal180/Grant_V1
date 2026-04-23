@@ -14,3 +14,80 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Run the RAG pipeline against the grant knowledge base and return a grounded answer with sources.
+ * @summary Ask a question
+ */
+
+export const AskGrantQuestionBody = zod.object({
+  question: zod.string().min(1),
+});
+
+export const AskGrantQuestionResponse = zod.object({
+  answer: zod.string(),
+  sources: zod.array(
+    zod.object({
+      documentId: zod.string(),
+      documentTitle: zod.string(),
+      chunkIndex: zod.number(),
+      text: zod.string(),
+      score: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * Returns metadata for every document currently loaded in the knowledge base.
+ * @summary List documents
+ */
+export const ListGrantDocumentsResponseItem = zod.object({
+  id: zod.string(),
+  title: zod.string(),
+  chunkCount: zod.number(),
+  charCount: zod.number(),
+  createdAt: zod.string(),
+  preview: zod.string(),
+});
+export const ListGrantDocumentsResponse = zod.array(
+  ListGrantDocumentsResponseItem,
+);
+
+/**
+ * Adds a new text document to the knowledge base. The server splits it into chunks and indexes it for retrieval.
+ * @summary Upload a document
+ */
+
+export const UploadGrantDocumentBody = zod.object({
+  title: zod.string().min(1),
+  text: zod.string().min(1),
+});
+
+export const UploadGrantDocumentResponse = zod.object({
+  id: zod.string(),
+  title: zod.string(),
+  chunkCount: zod.number(),
+  charCount: zod.number(),
+  createdAt: zod.string(),
+  preview: zod.string(),
+});
+
+/**
+ * Returns counts and quick facts about the knowledge base for the dashboard.
+ * @summary Knowledge base stats
+ */
+export const GetGrantStatsResponse = zod.object({
+  documentCount: zod.number(),
+  chunkCount: zod.number(),
+  topicCount: zod.number(),
+  topics: zod.array(zod.string()),
+});
+
+/**
+ * Returns a curated list of starter questions the user can ask.
+ * @summary Suggested questions
+ */
+export const GetSuggestedQuestionsResponseItem = zod.string();
+export const GetSuggestedQuestionsResponse = zod.array(
+  GetSuggestedQuestionsResponseItem,
+);

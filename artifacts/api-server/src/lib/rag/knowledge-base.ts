@@ -1,0 +1,152 @@
+/**
+ * Seed knowledge base: a small library of grant-application reference
+ * documents loaded into the in-memory RAG store at server startup.
+ *
+ * In a real product these would come from a CMS or PDF uploads. Here
+ * they're plain strings so the RAG concept stays front and center.
+ */
+
+import { ragStore } from "./store";
+
+interface SeedDoc {
+  id: string;
+  title: string;
+  topic: string;
+  text: string;
+}
+
+export const SEED_TOPICS = [
+  "Eligibility",
+  "Required Documents",
+  "Application Process",
+  "Deadlines & Timelines",
+  "Budget & Funding",
+  "Reporting & Compliance",
+] as const;
+
+const SEED_DOCS: SeedDoc[] = [
+  {
+    id: "doc_eligibility",
+    title: "Grant Eligibility Criteria",
+    topic: "Eligibility",
+    text: `Most federal and foundation grants require applicants to be a registered 501(c)(3) nonprofit, an accredited educational institution, a tribal government, or a unit of state or local government. Some programs accept fiscally sponsored projects when the sponsor is itself a 501(c)(3) and signs a fiscal sponsorship agreement.
+
+Individual applicants are eligible only for specific fellowships, artist grants, and research awards. For-profit small businesses may apply to programs such as SBIR (Small Business Innovation Research) and STTR (Small Business Technology Transfer) but must be majority US-owned with fewer than 500 employees.
+
+Geographic eligibility varies. Many community foundations restrict awards to organizations serving a specific county or metropolitan area. Federal grants may be limited to designated Opportunity Zones, rural areas, or persistent-poverty counties. Always read the "Eligible Applicants" section of the funding opportunity announcement (FOA) carefully.
+
+Common eligibility disqualifiers include: organizations on the federal System for Award Management (SAM.gov) exclusion list, organizations with overdue federal financial reports, and applicants whose prior grants are still in audit. Check your status in SAM.gov before applying — registration takes 7 to 10 business days and must be active at the time of submission.`,
+  },
+  {
+    id: "doc_required_documents",
+    title: "Required Application Documents",
+    topic: "Required Documents",
+    text: `A complete grant application package typically includes the following components.
+
+Organizational documents: IRS determination letter (501(c)(3)), most recent IRS Form 990, current operating budget, audited financial statements for the last two fiscal years, board of directors list with affiliations, and articles of incorporation.
+
+Project documents: a project narrative (usually 5 to 15 pages) covering need, goals, methods, evaluation, and sustainability; a logic model or theory of change diagram; a detailed line-item project budget; and a budget justification narrative explaining each cost.
+
+Supporting materials: letters of support or commitment from partners, key personnel resumes or CVs (typically 2 pages each), an organizational chart, and any required indirect cost rate agreement (NICRA) for federal awards.
+
+Compliance documents for federal grants: SAM.gov registration confirmation with active UEI (Unique Entity Identifier), SF-424 standard cover sheet, SF-424A budget information form, certifications regarding lobbying and debarment, and a Conflict of Interest policy statement.
+
+Submit as PDFs unless the funder specifies otherwise. Use the file-naming convention requested by the portal — Grants.gov rejects packages with special characters or spaces in filenames.`,
+  },
+  {
+    id: "doc_application_process",
+    title: "Step-by-Step Application Process",
+    topic: "Application Process",
+    text: `Step 1 — Research and shortlist. Use Candid (formerly Foundation Directory Online), Grants.gov, Instrumentl, or your state nonprofit association's funding database. Match each opportunity against your project's purpose, geography, dollar range, and eligibility.
+
+Step 2 — Read the full RFP or FOA. Highlight deadlines, page limits, formatting requirements, evaluation criteria, and required attachments. Note any pre-application steps such as a Letter of Inquiry (LOI) or pre-proposal conference.
+
+Step 3 — Submit a Letter of Inquiry if required. An LOI is usually 2 to 3 pages summarizing your organization, project, requested amount, and alignment with the funder's priorities. Funders use LOIs to invite a smaller subset of organizations to submit a full proposal.
+
+Step 4 — Build the project team and timeline. Assign roles for narrative writing, budget development, partner outreach, and final assembly. Work backwards from the deadline; reserve at least 5 business days for internal review and 2 days for portal submission buffer.
+
+Step 5 — Draft the proposal. Open with a clear problem statement, follow with measurable goals and SMART objectives, then describe the methods, the evaluation plan, and the sustainability plan. Cite data sources for all statistics.
+
+Step 6 — Build the budget. Match every line item to an activity in the narrative. Include personnel (salary plus fringe benefits), contractual services, supplies, travel, equipment over $5,000, and indirect costs at your approved NICRA rate or the federal de minimis 10%.
+
+Step 7 — Internal review. Have at least one person who did not write the proposal read it for clarity, and one finance staff member verify the budget arithmetic.
+
+Step 8 — Submit. Most federal applications go through Grants.gov or an agency-specific portal (NIH ASSIST, NSF Research.gov). Submit at least 48 hours before the deadline to avoid system congestion. Save the confirmation and tracking number.`,
+  },
+  {
+    id: "doc_deadlines",
+    title: "Deadlines and Typical Timelines",
+    topic: "Deadlines & Timelines",
+    text: `Federal grant deadlines are typically published 60 to 90 days in advance in the funding opportunity announcement (FOA). Recurring deadlines (NIH standard receipt dates) follow a fixed annual cycle: February 5, June 5, and October 5 for R-series research grants; January 25, May 25, and September 25 for AIDS-related applications.
+
+Foundation deadlines fall into three patterns: rolling (review whenever submitted, usually decided within 60 to 120 days), quarterly (March 1, June 1, September 1, December 1 are common), or annual. Smaller community foundations often use a single annual cycle aligned to their fiscal year.
+
+Plan for the following internal milestones, working backwards from the funder's deadline:
+- 12 weeks out: confirm eligibility and intent to apply, secure leadership approval.
+- 8 weeks out: complete needs assessment and outline narrative.
+- 6 weeks out: first draft of narrative and budget complete.
+- 4 weeks out: request letters of support from partners (give them 2 to 3 weeks).
+- 2 weeks out: internal review and revisions.
+- 1 week out: final budget reconciliation and signatures.
+- 48 hours out: submit through the portal.
+
+After submission, expect a review period of 90 to 180 days for federal grants and 60 to 120 days for foundation grants. NIH applications follow a roughly 9-month cycle from submission to award. Plan project start dates accordingly — most awards do not allow pre-award costs without explicit authorization.`,
+  },
+  {
+    id: "doc_budget",
+    title: "Budget Development and Allowable Costs",
+    topic: "Budget & Funding",
+    text: `A grant budget has two parts: the line-item budget (a spreadsheet of cost categories and amounts) and the budget justification (a narrative explaining each line).
+
+Standard cost categories for federal grants follow Uniform Guidance (2 CFR Part 200):
+- Personnel: base salary multiplied by percent effort, plus fringe benefits at the organization's federally-negotiated rate (typically 25 to 35 percent of salary).
+- Travel: must comply with the General Services Administration (GSA) per-diem rates for lodging and meals.
+- Equipment: items over $5,000 with a useful life of more than one year. Must be itemized; under $5,000 is "supplies."
+- Supplies: consumables and items under $5,000.
+- Contractual: subawards and consultants. Consultants typically cap at $650 per day under federal rules (escalates annually).
+- Other: participant support costs, publication fees, IRB fees.
+- Indirect (F&A): use your NICRA rate, or the 10% de minimis if your organization has never had a negotiated rate.
+
+Common unallowable costs on federal grants: alcoholic beverages, lobbying, fundraising, entertainment, fines and penalties, bad debts, and goods or services for personal use. Some agencies add their own restrictions — for example, NSF does not allow voluntary committed cost share in most programs.
+
+Match and cost share: read the FOA carefully. If a 1:1 match is required, you must document at least one dollar of non-federal funding for every federal dollar requested. Match can be cash or third-party in-kind contributions, but each must be auditable.`,
+  },
+  {
+    id: "doc_reporting",
+    title: "Post-Award Reporting and Compliance",
+    topic: "Reporting & Compliance",
+    text: `Once a grant is awarded, the work is just beginning. The Notice of Award (NOA) becomes the binding contract and lists reporting deadlines, allowable costs, and any special conditions.
+
+Federal reporting requirements (for most awards):
+- Federal Financial Report (SF-425): submitted quarterly or semi-annually depending on the agency, plus a final report within 90 to 120 days after the project end date.
+- Performance / Progress Report (Research Performance Progress Report, RPPR, for research grants): annual narrative covering accomplishments, products, participants, impact, and changes.
+- Federal Funding Accountability and Transparency Act (FFATA) sub-award reporting: required for subawards of $30,000 or more, due by the end of the month following the obligation.
+- Single Audit (formerly A-133): required if your organization expends $750,000 or more in total federal funds in a fiscal year.
+
+Foundation reporting is usually lighter: a narrative report and a financial report at the midpoint and end of the grant period. Some foundations require a brief 6-month check-in.
+
+Keep documentation for at least 3 years after the final report submission (longer if there is open litigation or audit). Maintain time-and-effort records for any personnel paid from the grant — federal auditors will request them.
+
+Budget modifications: most federal grants allow you to move funds between non-personnel categories without prior approval if the change is under 10 percent of the total award. Larger reallocations, changes in scope, key-personnel changes, and no-cost extensions all require written prior approval from the agency program officer.`,
+  },
+];
+
+export function loadSeedKnowledgeBase(): void {
+  ragStore.reset();
+  for (const doc of SEED_DOCS) {
+    ragStore.addDocument(doc.title, doc.text, { id: doc.id });
+  }
+}
+
+export function getSeedTopics(): string[] {
+  return [...SEED_TOPICS];
+}
+
+export const SUGGESTED_QUESTIONS = [
+  "Who is eligible to apply for federal grants?",
+  "What documents do I need for a complete grant application?",
+  "How far in advance should I start working on a federal grant?",
+  "What is the difference between a Letter of Inquiry and a full proposal?",
+  "What costs are unallowable on a federal grant budget?",
+  "What reports do I have to submit after the grant is awarded?",
+];

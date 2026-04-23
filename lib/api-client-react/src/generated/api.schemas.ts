@@ -8,3 +8,48 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface AskRequest {
+  /** @minLength 1 */
+  question: string;
+}
+
+export interface SourceChunk {
+  documentId: string;
+  documentTitle: string;
+  chunkIndex: number;
+  text: string;
+  score: number;
+}
+
+export interface AskResponse {
+  answer: string;
+  sources: SourceChunk[];
+}
+
+export interface UploadRequest {
+  /** @minLength 1 */
+  title: string;
+  /** @minLength 1 */
+  text: string;
+}
+
+export interface GrantDocument {
+  id: string;
+  title: string;
+  chunkCount: number;
+  charCount: number;
+  createdAt: string;
+  preview: string;
+}
+
+export interface GrantStats {
+  documentCount: number;
+  chunkCount: number;
+  topicCount: number;
+  topics: string[];
+}

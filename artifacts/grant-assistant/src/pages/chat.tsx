@@ -1,0 +1,240 @@
+import { useState, useRef, useEffect } from "react";
+import { Link } from "wouter";
+import { 
+  useAskGrantQuestion, 
+  useGetSuggestedQuestions, 
+  getGetSuggestedQuestionsQueryKey 
+} from "@workspace/api-client-react";
+import type { SourceChunk } from "@workspace/api-client-react/src/generated/api.schemas";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent } from "@/components/ui/card";
+import { 
+  Accordion, 
+  AccordionItem, 
+  AccordionTrigger, 
+  AccordionContent 
+} from "@/components/ui/accordion";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { SendIcon, BookOpenIcon, SparklesIcon, FileTextIcon } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources?: SourceChunk[];
+  pending?: boolean;
+};
+
+export default function Chat() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
+
+  const { data: suggestedQuestions = [] } = useGetSuggestedQuestions({
+    query: { queryKey: getGetSuggestedQuestionsQueryKey() }
+  });
+
+  const askMutation = useAskGrantQuestion();
+
+  // Auto-scroll to bottom when messages change
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const handleSubmit = (question: string) => {
+    if (!question.trim()) return;
+
+    const userMessage: Message = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: question.trim(),
+    };
+
+    const pendingMessage: Message = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: "",
+      pending: true,
+    };
+
+    setMessages(prev => [...prev, userMessage, pendingMessage]);
+    setInput("");
+
+    askMutation.mutate(
+      { data: { question: question.trim() } },
+      {
+        onSuccess: (resp) => {
+          setMessages(prev => 
+            prev.map(msg => 
+              msg.id === pendingMessage.id
+                ? { ...msg, content: resp.answer, pending: false, sources: resp.sources }
+                : msg
+            )
+          );
+        },
+        onError: (err: any) => {
+          setMessages(prev => prev.filter(msg => msg.id !== pendingMessage.id));
+          toast({
+            title: "Error",
+            description: err?.message || "Failed to get an answer. Please try again.",
+            variant: "destructive",
+          });
+        }
+      }
+    );
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit(input);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-[100dvh] max-w-3xl mx-auto bg-background shadow-xl">
+      {/* Header */}
+      <header className="flex items-center justify-between p-4 border-b bg-card z-10 sticky top-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+            <SparklesIcon className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="font-semibold text-lg leading-tight">Grant Assistant</h1>
+            <p className="text-xs text-muted-foreground">Your trusted guide to grant funding</p>
+          </div>
+        </div>
+        <Link href="/library" className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 border border-input bg-background shadow-sm gap-2">
+          <BookOpenIcon className="w-4 h-4" />
+          <span className="hidden sm:inline">Knowledge Base</span>
+        </Link>
+      </header>
+
+      {/* Main Chat Area */}
+      <div 
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto p-4 space-y-6 scroll-smooth"
+      >
+        {messages.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center p-6 animate-in fade-in zoom-in duration-500">
+            <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-6 shadow-sm">
+              <SparklesIcon className="w-8 h-8" />
+            </div>
+            <h2 className="text-2xl font-bold mb-2">How can I help you secure funding?</h2>
+            <p className="text-muted-foreground mb-8 max-w-md">
+              I'm an expert on grant applications, eligibility, and paperwork. Ask me anything, and I'll cite my sources.
+            </p>
+            
+            {suggestedQuestions.length > 0 && (
+              <div className="w-full max-w-lg space-y-3">
+                <p className="text-sm font-medium text-muted-foreground text-left ml-1">Suggested questions</p>
+                <div className="flex flex-col gap-2">
+                  {suggestedQuestions.map((q, i) => (
+                    <button
+                      key={i}
+                      onClick={() => handleSubmit(q)}
+                      className="text-left p-3 md:p-4 rounded-xl border bg-card hover:bg-accent hover:border-accent-foreground/20 transition-all text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-6 pb-4">
+            {messages.map((msg) => (
+              <div 
+                key={msg.id} 
+                className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"} animate-in slide-in-from-bottom-2 fade-in duration-300`}
+              >
+                <div className={`max-w-[90%] md:max-w-[80%] rounded-2xl px-5 py-4 ${
+                  msg.role === "user" 
+                    ? "bg-primary text-primary-foreground shadow-md rounded-br-sm" 
+                    : "bg-card border shadow-sm rounded-bl-sm"
+                }`}>
+                  {msg.pending ? (
+                    <div className="flex items-center gap-2 text-muted-foreground h-6">
+                      <div className="w-2 h-2 rounded-full bg-current animate-bounce [animation-delay:-0.3s]" />
+                      <div className="w-2 h-2 rounded-full bg-current animate-bounce [animation-delay:-0.15s]" />
+                      <div className="w-2 h-2 rounded-full bg-current animate-bounce" />
+                    </div>
+                  ) : (
+                    <div className="prose prose-sm dark:prose-invert max-w-none break-words leading-relaxed whitespace-pre-wrap">
+                      {msg.content}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sources section */}
+                {msg.role === "assistant" && msg.sources && msg.sources.length > 0 && (
+                  <div className="w-full max-w-[90%] md:max-w-[80%] mt-2 pl-2">
+                    <Accordion type="single" collapsible className="w-full">
+                      <AccordionItem value="sources" className="border-none">
+                        <AccordionTrigger className="text-xs text-muted-foreground py-1 hover:no-underline hover:text-foreground transition-colors justify-start gap-2">
+                          <FileTextIcon className="w-3 h-3" />
+                          <span>Sources ({msg.sources.length})</span>
+                        </AccordionTrigger>
+                        <AccordionContent className="pt-2 pb-4 space-y-3">
+                          {msg.sources.map((source, i) => (
+                            <div key={i} className="text-xs bg-muted/50 p-3 rounded-lg border border-border/50">
+                              <p className="font-medium mb-1 text-foreground flex items-center justify-between">
+                                <span className="truncate pr-2">{source.documentTitle}</span>
+                                <span className="text-[10px] bg-background px-1.5 py-0.5 rounded text-muted-foreground whitespace-nowrap">
+                                  Match: {Math.round(source.score * 100)}%
+                                </span>
+                              </p>
+                              <p className="text-muted-foreground line-clamp-3 leading-relaxed">
+                                "{source.text}"
+                              </p>
+                            </div>
+                          ))}
+                        </AccordionContent>
+                      </AccordionItem>
+                    </Accordion>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Input Area */}
+      <div className="p-4 border-t bg-card shadow-[0_-10px_40px_rgba(0,0,0,0.05)] z-10 sticky bottom-0">
+        <form 
+          onSubmit={(e) => { e.preventDefault(); handleSubmit(input); }}
+          className="relative max-w-3xl mx-auto flex items-end gap-2"
+        >
+          <Textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Ask about eligibility, deadlines, requirements..."
+            className="min-h-[56px] max-h-[200px] resize-none pr-14 py-4 rounded-2xl bg-background border-input shadow-sm focus-visible:ring-primary/50 text-base"
+            disabled={askMutation.isPending}
+            rows={1}
+          />
+          <Button 
+            type="submit" 
+            size="icon" 
+            disabled={!input.trim() || askMutation.isPending}
+            className="absolute right-2 bottom-2 h-10 w-10 rounded-xl transition-transform active:scale-95"
+          >
+            <SendIcon className="w-4 h-4" />
+            <span className="sr-only">Send message</span>
+          </Button>
+        </form>
+        <p className="text-center text-[10px] text-muted-foreground mt-3">
+          Grant Assistant can make mistakes. Verify important details.
+        </p>
+      </div>
+    </div>
+  );
+}

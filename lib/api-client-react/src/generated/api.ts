@@ -5,18 +5,29 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  AskRequest,
+  AskResponse,
+  ErrorResponse,
+  GrantDocument,
+  GrantStats,
+  HealthStatus,
+  UploadRequest,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -92,6 +103,408 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Run the RAG pipeline against the grant knowledge base and return a grounded answer with sources.
+ * @summary Ask a question
+ */
+export const getAskGrantQuestionUrl = () => {
+  return `/api/grants/ask`;
+};
+
+export const askGrantQuestion = async (
+  askRequest: AskRequest,
+  options?: RequestInit,
+): Promise<AskResponse> => {
+  return customFetch<AskResponse>(getAskGrantQuestionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(askRequest),
+  });
+};
+
+export const getAskGrantQuestionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof askGrantQuestion>>,
+    TError,
+    { data: BodyType<AskRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof askGrantQuestion>>,
+  TError,
+  { data: BodyType<AskRequest> },
+  TContext
+> => {
+  const mutationKey = ["askGrantQuestion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof askGrantQuestion>>,
+    { data: BodyType<AskRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return askGrantQuestion(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AskGrantQuestionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof askGrantQuestion>>
+>;
+export type AskGrantQuestionMutationBody = BodyType<AskRequest>;
+export type AskGrantQuestionMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Ask a question
+ */
+export const useAskGrantQuestion = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof askGrantQuestion>>,
+    TError,
+    { data: BodyType<AskRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof askGrantQuestion>>,
+  TError,
+  { data: BodyType<AskRequest> },
+  TContext
+> => {
+  return useMutation(getAskGrantQuestionMutationOptions(options));
+};
+
+/**
+ * Returns metadata for every document currently loaded in the knowledge base.
+ * @summary List documents
+ */
+export const getListGrantDocumentsUrl = () => {
+  return `/api/grants/documents`;
+};
+
+export const listGrantDocuments = async (
+  options?: RequestInit,
+): Promise<GrantDocument[]> => {
+  return customFetch<GrantDocument[]>(getListGrantDocumentsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListGrantDocumentsQueryKey = () => {
+  return [`/api/grants/documents`] as const;
+};
+
+export const getListGrantDocumentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGrantDocuments>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGrantDocuments>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListGrantDocumentsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGrantDocuments>>
+  > = ({ signal }) => listGrantDocuments({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGrantDocuments>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGrantDocumentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGrantDocuments>>
+>;
+export type ListGrantDocumentsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List documents
+ */
+
+export function useListGrantDocuments<
+  TData = Awaited<ReturnType<typeof listGrantDocuments>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGrantDocuments>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGrantDocumentsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Adds a new text document to the knowledge base. The server splits it into chunks and indexes it for retrieval.
+ * @summary Upload a document
+ */
+export const getUploadGrantDocumentUrl = () => {
+  return `/api/grants/documents`;
+};
+
+export const uploadGrantDocument = async (
+  uploadRequest: UploadRequest,
+  options?: RequestInit,
+): Promise<GrantDocument> => {
+  return customFetch<GrantDocument>(getUploadGrantDocumentUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(uploadRequest),
+  });
+};
+
+export const getUploadGrantDocumentMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadGrantDocument>>,
+    TError,
+    { data: BodyType<UploadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadGrantDocument>>,
+  TError,
+  { data: BodyType<UploadRequest> },
+  TContext
+> => {
+  const mutationKey = ["uploadGrantDocument"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadGrantDocument>>,
+    { data: BodyType<UploadRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadGrantDocument(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadGrantDocumentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadGrantDocument>>
+>;
+export type UploadGrantDocumentMutationBody = BodyType<UploadRequest>;
+export type UploadGrantDocumentMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Upload a document
+ */
+export const useUploadGrantDocument = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadGrantDocument>>,
+    TError,
+    { data: BodyType<UploadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uploadGrantDocument>>,
+  TError,
+  { data: BodyType<UploadRequest> },
+  TContext
+> => {
+  return useMutation(getUploadGrantDocumentMutationOptions(options));
+};
+
+/**
+ * Returns counts and quick facts about the knowledge base for the dashboard.
+ * @summary Knowledge base stats
+ */
+export const getGetGrantStatsUrl = () => {
+  return `/api/grants/stats`;
+};
+
+export const getGrantStats = async (
+  options?: RequestInit,
+): Promise<GrantStats> => {
+  return customFetch<GrantStats>(getGetGrantStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGrantStatsQueryKey = () => {
+  return [`/api/grants/stats`] as const;
+};
+
+export const getGetGrantStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGrantStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGrantStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGrantStatsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGrantStats>>> = ({
+    signal,
+  }) => getGrantStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGrantStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGrantStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGrantStats>>
+>;
+export type GetGrantStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Knowledge base stats
+ */
+
+export function useGetGrantStats<
+  TData = Awaited<ReturnType<typeof getGrantStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGrantStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGrantStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns a curated list of starter questions the user can ask.
+ * @summary Suggested questions
+ */
+export const getGetSuggestedQuestionsUrl = () => {
+  return `/api/grants/suggested-questions`;
+};
+
+export const getSuggestedQuestions = async (
+  options?: RequestInit,
+): Promise<string[]> => {
+  return customFetch<string[]>(getGetSuggestedQuestionsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSuggestedQuestionsQueryKey = () => {
+  return [`/api/grants/suggested-questions`] as const;
+};
+
+export const getGetSuggestedQuestionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSuggestedQuestions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSuggestedQuestions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSuggestedQuestionsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSuggestedQuestions>>
+  > = ({ signal }) => getSuggestedQuestions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSuggestedQuestions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSuggestedQuestionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSuggestedQuestions>>
+>;
+export type GetSuggestedQuestionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Suggested questions
+ */
+
+export function useGetSuggestedQuestions<
+  TData = Awaited<ReturnType<typeof getSuggestedQuestions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSuggestedQuestions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSuggestedQuestionsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

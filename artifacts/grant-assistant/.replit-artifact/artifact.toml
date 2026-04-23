@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/grant-assistant/"
+title = "Grant Application Assistant"
+version = "1.0.0"
+id = "artifacts/grant-assistant"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/grant-assistant/" ]
+localPort = 23073
+
+[services.development]
+run = "pnpm --filter @workspace/grant-assistant run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/grant-assistant", "run", "build" ]
+publicDir = "artifacts/grant-assistant/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23073"
+BASE_PATH = "/grant-assistant/"
