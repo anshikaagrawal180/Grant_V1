@@ -1,0 +1,64 @@
+You are a senior full-stack developer. Build a simple but functional mobile-friendly web app (PWA style) that demonstrates a Retrieval-Augmented Generation (RAG) system for a Grant Application Assistant.
+
+GOAL:
+Create an app that helps users understand and navigate grant application processes by answering questions based on a custom knowledge base.
+
+TECH STACK:
+- Frontend: React (with simple responsive mobile-first UI)
+- Backend: Node.js (Express)
+- RAG Pipeline:
+  - Embeddings: OpenAI embeddings (or similar)
+  - Vector DB: Use a simple in-memory store or lightweight option like Pinecone / Chroma (mock if needed)
+  - LLM: OpenAI GPT model for answer generation
+
+FEATURES:
+1. Simple mobile UI:
+   - Chat interface (like ChatGPT)
+   - Input box + send button
+   - Message history (user + assistant)
+   - Clean, minimal design
+
+2. Knowledge Base:
+   - Preload sample documents about grant applications:
+     - Eligibility criteria
+     - Required documents
+     - Application steps
+     - Deadlines and timelines
+   - Store as text chunks for retrieval
+
+3. RAG Workflow:
+   - When user asks a question:
+     1. Convert query to embedding
+     2. Retrieve top relevant chunks
+     3. Pass context + question into LLM
+     4. Return grounded answer
+
+4. Backend API:
+   - POST /ask
+   - Accept user query
+   - Return generated answer + sources
+
+5. Explainability:
+   - Show “Sources” under each answer (which document chunks were used)
+
+6. Deployment readiness:
+   - Include environment variables for API keys
+   - Clear README with setup steps
+
+7. Bonus (if possible):
+   - Allow uploading new documents (PDF/text)
+   - Basic chunking + embedding pipeline
+
+CONSTRAINTS:
+- Keep it simple and readable
+- Avoid over-engineering
+- Use comments to explain key parts (especially RAG pipeline)
+- Mock vector DB if necessary (focus on concept clarity)
+
+OUTPUT FORMAT:
+- Provide full project structure
+- Include all key files (frontend + backend)
+- Add setup instructions at the end
+
+IMPORTANT:
+Focus on clarity of RAG pipeline and usability of the mobile interface.
