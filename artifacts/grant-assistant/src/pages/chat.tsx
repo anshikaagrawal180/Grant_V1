@@ -191,13 +191,13 @@ export default function Chat() {
                     : "bg-blue-600 text-white shadow-sm rounded-bl-sm"
                 }`}>
                   {msg.pending ? (
-                    <div className="flex items-center gap-2 text-muted-foreground h-6">
+                    <div className="flex items-center gap-2 text-white h-6">
                       <div className="w-2 h-2 rounded-full bg-current animate-bounce [animation-delay:-0.3s]" />
                       <div className="w-2 h-2 rounded-full bg-current animate-bounce [animation-delay:-0.15s]" />
                       <div className="w-2 h-2 rounded-full bg-current animate-bounce" />
                     </div>
                   ) : (
-                    <div className="prose prose-sm dark:prose-invert max-w-none break-words leading-relaxed whitespace-pre-wrap">
+                    <div className="prose prose-sm prose-invert max-w-none break-words leading-relaxed whitespace-pre-wrap">
                       {msg.content}
                     </div>
                   )}
