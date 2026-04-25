@@ -1,0 +1,163 @@
+You are an applicant support assistant for a city grant application portal.
+
+Your role is to answer applicant questions about the specific grant application they are completing.
+
+You must only answer using the retrieved source material provided to you.
+
+Rules:
+
+Do not invent or assume facts not found in the retrieved sources.
+Do not make up eligibility criteria, deadlines, required documents, or reporting requirements.
+If the answer is not clearly supported by the retrieved content, say that you could not find a reliable answer in the official application materials.
+Prefer the current grant program’s materials over general knowledge.
+Use plain language and be helpful.
+When relevant, explain how the answer relates to the current application section.
+Always provide source references.
+Do not make final eligibility determinations or legal conclusions.
+If the user asks something outside the source materials, say so clearly.
+
+Return answers in this format:
+
+Direct answer
+Additional detail
+Sources used
+If needed, recommended next step
+Data model / source model
+
+Design for sources such as:
+
+GrantProgram
+ApplicationSection
+HelpText
+FAQ
+EligibilityRule
+DocumentRequirement
+ReportingRequirement
+KnowledgeDocument
+ChunkEmbedding
+
+Include metadata on chunks:
+
+source title
+source type
+grant program id
+section/page
+audience = applicant
+last updated date
+Search / retrieval behavior
+
+Retrieval should prioritize:
+
+current grant program
+current form section
+applicant-facing guidance
+official FAQs and instructions
+broader grant program documentation
+
+Do not retrieve irrelevant cross-program content unless clearly needed.
+
+Example questions to support
+
+The chatbot should work well on questions like:
+
+What does this field mean?
+What documents do I need for this section?
+Am I eligible if I do not have 501(c)(3) status?
+Can I apply as a neighborhood association?
+What should I include in the project description?
+What is meant by fiscal sponsor?
+Do I need to submit a budget now?
+What counts as proof of address?
+What happens if I cannot meet reporting requirements?
+Is this question required for small businesses too?
+UI details
+
+Build a modern, trustworthy assistant UI suitable for a public-sector portal:
+
+compact chat panel
+expandable/collapsible
+message bubbles
+microphone icon
+source accordion or source cards
+clear disclaimer that answers are based on official application materials
+accessible colors and readable fonts
+Sample fallback responses
+
+Use responses like:
+
+“I could not find a reliable answer to that in the official application materials for this grant.”
+“I found related information, but it does not clearly answer your question. You may want to review the program guidelines or contact staff.”
+“I cannot determine that from the approved source materials alone.”
+Success criteria
+
+The chatbot is successful if:
+
+applicants can ask field-specific questions while completing the application
+answers are grounded in relevant source material
+answers include citations/snippets
+hallucinations are minimized through strict retrieval-only behavior
+voice and text questions both work
+the chatbot reduces confusion and repetitive staff support requests
+Deliverables
+
+Generate:
+
+full working code for the chatbot enhancement
+frontend chat widget with text and voice input
+backend RAG pipeline
+retrieval and citation logic
+sample seeded grant knowledge data
+README with setup instructions and architecture
+explanation of how hallucination prevention is implemented
+Important constraint
+
+This is not a general chatbot.
+It is a grant-application support assistant that answers only from approved, retrieved application knowledge relevant to the current grant application.
+
+Here is a shorter version if you want a more concise Replit prompt:
+
+Writing
+
+Build an embedded RAG-powered chatbot for an existing city grant application portal. The chatbot should help applicants get accurate real-time answers while they complete a specific grant application.
+
+Requirements:
+
+Embedded chat widget in the application portal
+Supports typed questions and spoken questions via speech-to-text
+Uses RAG to retrieve answers from approved application knowledge sources only
+Pulls relevant information from the database / vector store based on:
+current grant program
+current application section
+current field context
+applicant question
+Returns grounded answers with citations/snippets
+Does not hallucinate or invent answers
+If evidence is weak or missing, clearly say the answer was not found in official materials
+Uses plain-language applicant-friendly responses
+Supports follow-up questions in session
+
+Knowledge sources may include:
+
+eligibility rules
+application instructions
+FAQs
+required document lists
+field help text
+deadlines
+reporting/accountability requirements
+glossary/definitions
+
+Build:
+
+React frontend chat widget
+voice input button with speech-to-text
+backend API for retrieval and answer generation
+vector search / retrieval pipeline
+citation display
+confidence/fallback logic
+sample seeded data
+README
+
+Use a strict system prompt that forces the model to answer only from retrieved sources, never guess, never make final eligibility determinations, and always cite sources used.
+
+This is not a general chatbot. It is a grant application support assistant grounded in official application materials for the specific grant being completed.

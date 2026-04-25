@@ -1,0 +1,72 @@
+Build only the database/backend layer for a grant administration MVP using Supabase Free as the database.
+
+Context:
+This project helps applicants prepare and submit grant applications. An agent assists applicants with submission and also generates an AI review of the application. I do NOT want the full frontend right now. I want the backend database design and Supabase integration focused on storing applications.
+
+Use:
+- Supabase Free
+- PostgreSQL via Supabase
+- Supabase Storage for uploaded application documents
+- simple backend code that can run in Replit
+
+Goal:
+Design a clean Supabase-backed database for grant administration where the application is the central record.
+
+Create these tables:
+1. applicants
+2. grants
+3. applications
+4. application_answers
+5. application_documents
+6. ai_reviews
+7. human_reviews
+8. application_status_history
+
+Schema requirements:
+- applications should link to applicants and grants
+- application_answers should support flexible grant questions
+- application_documents should store file metadata and extracted text
+- ai_reviews should store the agent’s review separately from submitted application data
+- human_reviews should store staff review separately from AI review
+- application_status_history should track every status change
+- include created_at and updated_at timestamps where relevant
+- use UUID primary keys
+- add foreign keys and indexes for common lookups
+
+Suggested application statuses:
+- draft
+- in_progress
+- submitted
+- under_review
+- needs_revision
+- approved
+- rejected
+
+Implementation requirements:
+- generate SQL migration files for Supabase
+- generate a sample seed file
+- generate backend helper functions for:
+  - create applicant
+  - create grant
+  - create application
+  - save application answer
+  - upload/store document metadata
+  - submit application
+  - save AI review
+  - fetch full application record with answers, documents, and reviews
+- include comments showing where the agent can write to the database
+- include comments showing where teammates’ RAG and review modules can connect later
+
+Storage requirements:
+- use Supabase Storage for uploaded documents
+- save document metadata and extracted text in application_documents
+- assume Free plan limits, so keep uploads lightweight and demo-friendly
+
+Also include:
+1. README with setup steps for connecting to Supabase from Replit
+2. example environment variables
+3. a sample query to fetch a complete application dashboard view
+4. Row Level Security suggestions, even if not fully implemented
+5. a short explanation of why Supabase Free is a good fit for an MVP
+
+Do not build the full UI. Focus on a clean, realistic Supabase database design for grant application storage and review.

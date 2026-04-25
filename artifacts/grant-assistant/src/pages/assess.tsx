@@ -412,7 +412,15 @@ export default function AssessPage() {
                         <span className="font-semibold text-sm">{dim.label}</span>
                         <span className="text-xs font-mono font-medium">{dim.score}/100</span>
                       </div>
-                      <Progress value={dim.score} className="h-2" indicatorColor={`hsl(${dim.score > 80 ? '142 71% 45%' : dim.score > 60 ? '43 74% 66%' : '0 84% 60%'})`} />
+                      <div className="h-2 w-full rounded-full overflow-hidden bg-secondary">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${dim.score}%`,
+                            backgroundColor: `hsl(${dim.score > 80 ? '142 71% 45%' : dim.score > 60 ? '43 74% 66%' : '0 84% 60%'})`,
+                          }}
+                        />
+                      </div>
                       <p className="text-xs text-muted-foreground">{dim.explanation}</p>
                     </div>
                   ))}

@@ -12,4 +12,5 @@ export interface AdviseRequest {
   question?: string;
   formData?: ApplicationFormData;
   grantSynopsis?: string;
+  grantTitle?: string;
 }

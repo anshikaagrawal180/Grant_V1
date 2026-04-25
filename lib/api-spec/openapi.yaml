@@ -922,9 +922,14 @@ components:
         formData:
           $ref: "#/components/schemas/ApplicationFormData"
         grantSynopsis: { type: string }
+        grantTitle: { type: string }
 
     AdviseResponse:
       type: object
       properties:
         advice: { type: string }
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceChunk"
       required: [advice]

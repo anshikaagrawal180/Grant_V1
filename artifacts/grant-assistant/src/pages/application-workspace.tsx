@@ -6,10 +6,10 @@ import {
   useAutoSaveApplication,
   useScoreApplication,
   useSubmitApplication,
-  useAdviseApplication,
   useGetGrantOpportunity,
   getGetGrantOpportunityQueryKey
 } from "@workspace/api-client-react";
+import AiChatWidget from "@/components/ai-chat-widget";
 import { useQueryClient } from "@tanstack/react-query";
 import { sessionHeaders } from "@/lib/session";
 import { formatDistanceToNow } from "date-fns";
@@ -31,7 +31,7 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LockIcon, SparklesIcon, CheckCircle2Icon, AlertTriangleIcon, InfoIcon, ChevronRightIcon, SendIcon, CheckIcon } from "lucide-react";
+import { LockIcon, SparklesIcon, CheckCircle2Icon, AlertTriangleIcon, InfoIcon, ChevronRightIcon, CheckIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z.object({
@@ -65,8 +65,6 @@ export default function ApplicationWorkspacePage() {
 
   const [activeTab, setActiveTab] = useState("form");
   const [activeAdviceSection, setActiveAdviceSection] = useState("1. ABOUT YOUR ORGANIZATION");
-  const [adviceQuestion, setAdviceQuestion] = useState("");
-  const [adviceHistory, setAdviceHistory] = useState<{ role: 'user' | 'assistant', text: string }[]>([]);
 
   const { data: app, isLoading: isAppLoading, isError: isAppError } = useGetApplication(id, {
     query: { queryKey: getGetApplicationQueryKey(id), enabled: !!id },
@@ -80,7 +78,6 @@ export default function ApplicationWorkspacePage() {
   const autoSave = useAutoSaveApplication({ request: { headers: sessionHeaders() } });
   const scoreApp = useScoreApplication({ request: { headers: sessionHeaders() } });
   const submitApp = useSubmitApplication({ request: { headers: sessionHeaders() } });
-  const adviseApp = useAdviseApplication({ request: { headers: sessionHeaders() } });
 
   const isScored = app?.applicationStatus === "scored";
   const isSubmitted = app?.applicationStatus === "submitted";
@@ -184,28 +181,6 @@ export default function ApplicationWorkspacePage() {
     });
   };
 
-  const handleAdvise = (question?: string) => {
-    const text = question || `Can you review my ${activeAdviceSection} and provide feedback?`;
-    setAdviceHistory(prev => [...prev, { role: 'user', text }]);
-    setAdviceQuestion("");
-
-    adviseApp.mutate({
-      id,
-      data: {
-        section: activeAdviceSection,
-        question: text,
-        formData: form.getValues(),
-        grantSynopsis: grant?.synopsis?.synopsisDesc?.slice(0, 1000)
-      }
-    }, {
-      onSuccess: (data) => {
-        setAdviceHistory(prev => [...prev, { role: 'assistant', text: data.advice }]);
-      },
-      onError: (err: any) => {
-        toast({ title: "Error getting advice", description: err.message, variant: "destructive" });
-      }
-    });
-  };
 
   if (isAppLoading) {
     return (
@@ -456,54 +431,15 @@ export default function ApplicationWorkspacePage() {
                   <h3 className="font-bold">AI Application Coach</h3>
                 </div>
                 
-                {isSubmitted ? (
-                  <div className="p-8 text-center flex-1 flex flex-col items-center justify-center text-muted-foreground">
-                    <LockIcon className="w-12 h-12 mb-4 opacity-50" />
-                    <p>Application submitted — no further edits allowed.</p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col h-full">
-                    <div className="p-4 border-b bg-background/50">
-                      <Select value={activeAdviceSection} onValueChange={setActiveAdviceSection}>
-                        <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="1. ABOUT YOUR ORGANIZATION">1. ABOUT YOUR ORGANIZATION</SelectItem>
-                          <SelectItem value="2. PROJECT OVERVIEW">2. PROJECT OVERVIEW</SelectItem>
-                          <SelectItem value="3. STATEMENT OF NEED">3. STATEMENT OF NEED</SelectItem>
-                          <SelectItem value="4. GOALS & OBJECTIVES">4. GOALS & OBJECTIVES</SelectItem>
-                          <SelectItem value="5. METHODS & ACTIVITIES">5. METHODS & ACTIVITIES</SelectItem>
-                          <SelectItem value="6. EVALUATION PLAN">6. EVALUATION PLAN</SelectItem>
-                          <SelectItem value="7. BUDGET OVERVIEW">7. BUDGET OVERVIEW</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button onClick={() => handleAdvise()} className="w-full mt-3" variant="secondary" disabled={adviseApp.isPending}>
-                        Get Advice for this section
-                      </Button>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                      {adviceHistory.map((msg, i) => (
-                        <div key={i} className={`p-3 rounded-lg text-sm ${msg.role === 'user' ? 'bg-primary/10 ml-8' : 'bg-background border mr-8'}`}>
-                          {msg.text}
-                        </div>
-                      ))}
-                      {adviseApp.isPending && (
-                        <div className="mr-8 bg-background border p-3 rounded-lg space-y-2">
-                          <Skeleton className="h-4 w-full" />
-                          <Skeleton className="h-4 w-5/6" />
-                          <Skeleton className="h-4 w-4/6" />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-4 bg-background border-t mt-auto">
-                      <form onSubmit={(e) => { e.preventDefault(); handleAdvise(adviceQuestion); }} className="flex gap-2">
-                        <Input value={adviceQuestion} onChange={e => setAdviceQuestion(e.target.value)} placeholder="Ask a specific question..." disabled={adviseApp.isPending} />
-                        <Button type="submit" size="icon" disabled={adviseApp.isPending || !adviceQuestion.trim()}><SendIcon className="w-4 h-4" /></Button>
-                      </form>
-                    </div>
-                  </div>
-                )}
+                <AiChatWidget
+                  applicationId={id}
+                  section={activeAdviceSection}
+                  onSectionChange={setActiveAdviceSection}
+                  formData={form.getValues() as Record<string, unknown>}
+                  grantSynopsis={grant?.synopsis?.synopsisDesc ?? ""}
+                  grantTitle={String(grant?.title ?? app?.grantTitle ?? "")}
+                  disabled={isSubmitted}
+                />
               </div>
             </div>
           </TabsContent>

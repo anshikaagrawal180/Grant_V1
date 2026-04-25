@@ -289,10 +289,12 @@ export interface AdviseRequest {
   question?: string;
   formData?: ApplicationFormData;
   grantSynopsis?: string;
+  grantTitle?: string;
 }
 
 export interface AdviseResponse {
   advice: string;
+  sources?: SourceChunk[];
 }
 
 export type DeleteApplication200 = {

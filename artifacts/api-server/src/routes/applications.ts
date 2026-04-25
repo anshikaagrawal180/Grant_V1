@@ -17,6 +17,7 @@ import { Router } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, grantApplicationsTable } from "@workspace/db";
 import { openai } from "../lib/openai-client";
+import { ragStore } from "../lib/rag/store";
 
 const router: Router = Router();
 
@@ -392,7 +393,7 @@ router.delete("/:id", async (req, res) => {
   }
 });
 
-// ─── Contextual AI advisor ────────────────────────────────────────────────
+// ─── Contextual AI advisor (RAG-grounded) ─────────────────────────────────
 
 router.post("/:id/advise", async (req, res) => {
   const sessionId = getSessionId(req);
@@ -401,41 +402,90 @@ router.post("/:id/advise", async (req, res) => {
     return;
   }
 
-  const { section, question, formData: clientFormData, grantSynopsis } = req.body;
+  const {
+    section,
+    question,
+    formData: clientFormData,
+    grantSynopsis,
+    grantTitle,
+  } = req.body;
 
-  const systemPrompt = `You are a knowledgeable grant writing coach. You help applicants strengthen their grant applications.
-You have access to the applicant's current form state and the grant requirements.
-Provide specific, actionable advice. Be concise (2-4 sentences per point). Reference the applicant's actual content when giving feedback.
-Respond in plain text — no markdown headers. Use bullet points sparingly.`;
+  // 1. Build a rich search query that incorporates grant + section context.
+  const searchQuery = [question, section, grantTitle]
+    .filter(Boolean)
+    .join(" ");
 
-  const contextParts = [];
-  if (grantSynopsis) contextParts.push(`Grant requirements:\n${grantSynopsis.slice(0, 1000)}`);
+  const retrieved = ragStore.search(searchQuery, 5);
+
+  // 2. Build the numbered context block from retrieved chunks.
+  const contextBlock = retrieved.length
+    ? retrieved
+        .map(
+          (c, i) =>
+            `[Source ${i + 1}] ${c.documentTitle}\n${c.text}`,
+        )
+        .join("\n\n")
+    : "(No relevant source material was found in the knowledge base.)";
+
+  // 3. Build applicant form context to help ground the answer.
+  const formContextParts: string[] = [];
+  if (grantSynopsis)
+    formContextParts.push(
+      `Grant requirements:\n${grantSynopsis.slice(0, 800)}`,
+    );
   if (section && clientFormData?.[section]) {
-    contextParts.push(`Current section (${section}):\n${clientFormData[section].slice(0, 1500)}`);
+    formContextParts.push(
+      `Current section (${section}):\n${(clientFormData[section] as string).slice(0, 1200)}`,
+    );
   }
   if (clientFormData) {
-    const otherSections = Object.entries(clientFormData as Record<string, string>)
+    const others = Object.entries(clientFormData as Record<string, string>)
       .filter(([k, v]) => k !== section && v?.trim().length > 0)
-      .map(([k, v]) => `${k}: ${v.slice(0, 200)}`)
+      .map(([k, v]) => `${k}: ${v.slice(0, 150)}`)
       .join("\n");
-    if (otherSections) contextParts.push(`Other form sections:\n${otherSections}`);
+    if (others) formContextParts.push(`Other form sections:\n${others}`);
   }
 
-  const userPrompt = question
-    ? `Question: ${question}\n\n${contextParts.join("\n\n")}`
-    : `Please review my current ${section ?? "application"} section and give me specific advice to improve it.\n\n${contextParts.join("\n\n")}`;
+  const systemPrompt = `You are an applicant support assistant for a city grant application portal.
+Your role is to answer applicant questions about the specific grant application they are completing.
+
+You MUST answer using ONLY the retrieved source material provided in the KNOWLEDGE SOURCES section.
+Do not invent or assume eligibility criteria, deadlines, required documents, or reporting requirements.
+If the answer is not clearly supported by the retrieved content, respond exactly with:
+"I could not find a reliable answer to that in the official application materials. You may want to review the program guidelines or contact program staff."
+Cite sources inline as [Source 1], [Source 2], etc., matching the numbered context blocks.
+Use plain language. Be concise and practical. Reference the applicant's actual form content when relevant.
+Do not make final eligibility determinations or legal conclusions.`;
+
+  const userPrompt = `KNOWLEDGE SOURCES:
+${contextBlock}
+
+APPLICANT CONTEXT:
+${formContextParts.join("\n\n") || "(No form data provided yet.)"}
+
+QUESTION:
+${question || `Please review my current "${section ?? "application"}" section and give me specific, actionable advice grounded in the official application materials.`}`;
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 1024,
+      model: "gpt-4o-mini",
+      max_tokens: 1024,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
     });
 
-    res.json({ advice: completion.choices[0]?.message?.content?.trim() ?? "" });
+    res.json({
+      advice: completion.choices[0]?.message?.content?.trim() ?? "",
+      sources: retrieved.map((c) => ({
+        documentId: c.documentId,
+        documentTitle: c.documentTitle,
+        chunkIndex: c.chunkIndex,
+        text: c.text.slice(0, 300),
+        score: c.score,
+      })),
+    });
   } catch (err) {
     req.log.error({ err }, "Advise failed");
     res.status(500).json({ error: "Failed to generate advice" });

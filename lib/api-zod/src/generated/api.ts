@@ -757,8 +757,20 @@ export const AdviseApplicationBody = zod.object({
     })
     .optional(),
   grantSynopsis: zod.string().optional(),
+  grantTitle: zod.string().optional(),
 });
 
 export const AdviseApplicationResponse = zod.object({
   advice: zod.string(),
+  sources: zod
+    .array(
+      zod.object({
+        documentId: zod.string(),
+        documentTitle: zod.string(),
+        chunkIndex: zod.number(),
+        text: zod.string(),
+        score: zod.number(),
+      }),
+    )
+    .optional(),
 });
