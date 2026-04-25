@@ -113,6 +113,26 @@ export async function getDocumentUrl(
 }
 
 /**
+ * Deletes a file from the Supabase `documents` bucket.
+ *
+ * [HTTP ROUTE] Called by DELETE /api/applications/:id/documents/:docId
+ * after the DB metadata row has already been removed. Storage deletion runs
+ * second so that, on failure, no stale entry remains visible to the client.
+ *
+ * @param storagePath - The storage_path value from grant_application_documents
+ *                      (or application_documents in the normalized-schema flow)
+ */
+export async function deleteDocument(storagePath: string): Promise<void> {
+  const client = getStorageClient();
+
+  const { error } = await client.storage.from(BUCKET).remove([storagePath]);
+
+  if (error) {
+    throw new Error(`Supabase Storage delete failed: ${error.message}`);
+  }
+}
+
+/**
  * Ensures the `documents` bucket exists in the Supabase project.
  * Safe to call on startup — it is a no-op if the bucket already exists.
  *

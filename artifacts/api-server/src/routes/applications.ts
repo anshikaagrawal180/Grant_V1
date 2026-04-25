@@ -4,13 +4,16 @@
  * Session-based ownership: client sends X-Session-ID header (UUID).
  *
  * Routes:
- *   GET    /api/applications                  → list session's applications
- *   POST   /api/applications                  → create new application
- *   GET    /api/applications/:id              → get single application
- *   PATCH  /api/applications/:id/form         → auto-save form data (debounce-friendly)
- *   POST   /api/applications/:id/score        → run AI pre-scoring
- *   POST   /api/applications/:id/submit       → final submission (locks)
- *   DELETE /api/applications/:id              → delete (draft only)
+ *   GET    /api/applications                           → list session's applications
+ *   POST   /api/applications                           → create new application
+ *   GET    /api/applications/:id                       → get single application
+ *   PATCH  /api/applications/:id/form                  → auto-save form data (debounce-friendly)
+ *   POST   /api/applications/:id/score                 → run AI pre-scoring
+ *   POST   /api/applications/:id/submit                → final submission (locks)
+ *   DELETE /api/applications/:id                       → delete (draft only)
+ *   POST   /api/applications/:id/documents             → upload supporting document
+ *   GET    /api/applications/:id/documents             → list uploaded documents
+ *   DELETE /api/applications/:id/documents/:docId      → delete document (draft only)
  */
 
 import { Router } from "express";
@@ -18,8 +21,12 @@ import { eq, and } from "drizzle-orm";
 import { db, grantApplicationsTable } from "@workspace/db";
 import { openai } from "../lib/openai-client";
 import { ragStore } from "../lib/rag/store";
+import documentsRouter from "./documents";
 
 const router: Router = Router();
+
+// Document upload sub-routes: POST/GET/DELETE /api/applications/:id/documents
+router.use("/:id/documents", documentsRouter);
 
 // Extract and validate session ID from header
 function getSessionId(req: any): string | null {

@@ -1,4 +1,5 @@
 export * from "./grant-applications";
+export * from "./grant-application-documents";
 export * from "./applicants";
 export * from "./grants";
 export * from "./applications";
