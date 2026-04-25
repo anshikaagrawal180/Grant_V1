@@ -22,6 +22,8 @@ import { db, grantApplicationsTable } from "@workspace/db";
 import { openai } from "../lib/openai-client";
 import { ragStore } from "../lib/rag/store";
 import documentsRouter from "./documents";
+// [EVALUATION] Rule-based evaluation engine — runs without OpenAI
+import { evaluateApplication } from "../lib/evaluate-application";
 
 const router: Router = Router();
 
@@ -186,7 +188,17 @@ router.patch("/:id/form", async (req, res) => {
   }
 });
 
-// ─── AI Pre-Scoring ───────────────────────────────────────────────────────
+// ─── Pre-Scoring ─────────────────────────────────────────────────────────
+//
+// [EVALUATION] This route runs the rule-based evaluateApplication() engine
+// from lib/evaluate-application.ts. The evaluation runs entirely on form
+// data — no OpenAI call is required. The result is stored in aiFeedback
+// and displayed in the Pre-Score Report tab.
+//
+// If OpenAI credentials are configured, the route also attempts to generate
+// per-section written feedback as an optional enhancement stored in
+// aiFeedback.sections. The applicant-facing output (status, looksComplete,
+// stillMissing, etc.) always comes from the rule-based engine.
 
 const SCORE_SECTIONS = [
   "projectSummary",
@@ -242,77 +254,76 @@ router.post("/:id/score", async (req, res) => {
     return;
   }
 
-  const formData = (app.formData ?? {}) as Record<string, string>;
+  const formData = (app.formData ?? {}) as Record<string, unknown>;
 
-  // Build section text for scoring
-  const sectionTexts = SCORE_SECTIONS.map((key) => ({
-    key,
-    label: SECTION_LABELS[key],
-    content: (formData[key] ?? "").trim(),
-  })).filter((s) => s.content.length > 0);
-
-  if (sectionTexts.length === 0) {
-    res.status(400).json({ error: "No form content to score. Please fill out the application first." });
+  // Require at least one text field to be filled
+  const hasContent = SCORE_SECTIONS.some(
+    (key) => typeof formData[key] === "string" && (formData[key] as string).trim().length > 0
+  );
+  if (!hasContent) {
+    res.status(400).json({ error: "No form content to evaluate. Please fill out the application first." });
     return;
   }
 
-  const systemPrompt = `You are an expert grant reviewer with 20 years of experience evaluating federal grant applications.
-Your task is to score a grant application on behalf of the funder.
+  // [EVALUATION] Run the rule-based evaluation — always works, no AI needed
+  const evaluation = evaluateApplication(formData, app.grantId, app.grantTitle);
 
-Evaluate the provided application sections and respond ONLY with a JSON object — no markdown, no commentary.
+  // Build the aiFeedback payload from the evaluation result.
+  // Internal scores (_internal) are stored but not rendered in the UI.
+  const feedback: Record<string, unknown> = {
+    // Applicant-facing evaluation outputs
+    status: evaluation.status,
+    looksComplete: evaluation.looksComplete,
+    stillMissing: evaluation.stillMissing,
+    needsClarification: evaluation.needsClarification,
+    eligibilityNotes: evaluation.eligibilityNotes,
+    recommendedNextSteps: evaluation.recommendedNextSteps,
+    // Internal scores (not displayed to applicant)
+    _internal: evaluation._internal,
+    evaluatedAt: new Date().toISOString(),
+  };
 
-Rate each section on three dimensions (each 0-100):
-- clarity: How clearly and concisely is the content written?
-- feasibility: Is the approach realistic, achievable, and evidence-based?
-- alignment: How well does this section align with the funder's priorities and requirements?
-
-Respond with exactly this structure:
-{
-  "overallScore": <integer 0-100>,
-  "grade": <"A" | "B" | "C" | "D" | "F">,
-  "headline": <one sentence summarizing the overall quality>,
-  "sections": [
-    {
-      "key": <section key>,
-      "label": <section label>,
-      "score": <average of clarity+feasibility+alignment, 0-100>,
-      "clarity": <0-100>,
-      "feasibility": <0-100>,
-      "alignment": <0-100>,
-      "feedback": <2-3 specific improvement sentences for this section>
-    }
-  ],
-  "strengths": [<string>, ...],
-  "areasForImprovement": [<string>, ...],
-  "constructiveFeedback": <2-3 paragraphs of overall constructive feedback on how to improve the application>
-}`;
-
-  const sections = sectionTexts
-    .map((s) => `## ${s.label}\n${s.content}`)
-    .join("\n\n");
-
-  const userPrompt = `Grant: ${app.grantTitle}\nAgency: ${app.agencyName}\n\nApplication sections:\n\n${sections}`;
-
+  // Optionally attempt OpenAI for per-section written feedback.
+  // If OpenAI is not configured, this is silently skipped.
   try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    });
+    const sectionTexts = SCORE_SECTIONS.map((key) => ({
+      key,
+      label: SECTION_LABELS[key],
+      content: (typeof formData[key] === "string" ? (formData[key] as string) : "").trim(),
+    })).filter((s) => s.content.length > 0);
 
-    const raw = (completion.choices[0]?.message?.content ?? "{}").trim();
-    const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
-    const feedback = JSON.parse(clean);
+    if (sectionTexts.length > 0) {
+      const systemPrompt = `You are an expert grant reviewer. For each application section provided, write 1-2 sentences of specific, actionable improvement advice. Respond ONLY with a JSON array — no markdown, no extra keys. Each item: {"key": "<sectionKey>", "feedback": "<advice>"}`;
+      const userPrompt = `Grant: ${app.grantTitle}\n\n${sectionTexts.map(s => `## ${s.label}\n${s.content}`).join("\n\n")}`;
 
-    // Save feedback + update status (scope to session for security)
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        max_tokens: 1200,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+      });
+
+      const raw = (completion.choices[0]?.message?.content ?? "[]").trim();
+      const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
+      const sectionFeedback = JSON.parse(clean);
+      if (Array.isArray(sectionFeedback)) {
+        feedback.sections = sectionFeedback;
+      }
+    }
+  } catch {
+    // OpenAI not available — evaluation result is still complete without it
+    req.log.info("OpenAI section feedback skipped (credentials not configured or call failed)");
+  }
+
+  // Save evaluation result + update status
+  try {
     const [updated] = await db
       .update(grantApplicationsTable)
       .set({
         aiFeedback: feedback,
-        preScore: feedback.overallScore ?? null,
+        preScore: evaluation._internal.completionScore,
         applicationStatus: "scored",
         updatedAt: new Date(),
       })
@@ -326,8 +337,8 @@ Respond with exactly this structure:
 
     res.json(updated);
   } catch (err) {
-    req.log.error({ err }, "Pre-scoring failed");
-    res.status(500).json({ error: "Pre-scoring failed" });
+    req.log.error({ err }, "Save scoring result failed");
+    res.status(500).json({ error: "Failed to save evaluation result" });
   }
 });
 

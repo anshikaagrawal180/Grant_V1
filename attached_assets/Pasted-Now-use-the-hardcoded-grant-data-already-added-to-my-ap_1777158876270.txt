@@ -1,0 +1,183 @@
+Now use the hardcoded grant data already added to my app and add applicant-facing evaluation logic only.
+
+Important:
+
+* Do not redesign the app
+* Do not rebuild the flow
+* Keep my current pages and UI
+* Use my existing form submission flow
+* Use the selected grant id to load the correct grant rules
+* Do not show raw numeric scores to the applicant
+* Do not add sample applications or test data
+* Just add the logic layer so I can test with real applications later
+
+I want the app to evaluate applications after submission and generate only these applicant-facing outputs:
+
+* status
+* looks complete
+* still missing
+* needs clarification
+* eligibility notes
+* recommended next steps
+
+Use these statuses only:
+
+* Nearly Ready to Submit
+* More Information Needed
+* Missing Required Documents
+* Needs Clarification
+* Possible Eligibility Issue
+
+Build the logic in one clean helper/utility function, not scattered across UI components.
+
+Use this internal mathematical logic:
+
+1. Completion Score = 100 total
+   A. Required items present = 60 points
+   Formula:
+   (required items completed / total required items) * 60
+
+B. Core form fields filled = 25 points
+Use these core fields if they exist:
+
+* organization name
+* organization type
+* mission statement
+* project summary
+* geographic focus
+  Formula:
+  (number of filled core fields / total core fields) * 25
+
+C. Detail strength = 15 points
+Check:
+
+* statement of need
+* goals and objectives
+* methods and activities
+* budget narrative
+
+Give:
+
+* 0 if very weak overall
+* 7 if mixed
+* 15 if strong overall
+
+2. Eligibility Fit Score = 100 total
+   A. Applicant type fit = 30 points
+
+* full points if clearly allowed
+* half points if unclear
+* zero if not allowed
+
+B. Geography fit = 25 points
+
+* full points if clearly matches
+* zero if clearly does not match
+
+C. Nonprofit/fiscal sponsor fit = 20 points
+
+* full points if requirement is satisfied
+* half points if pending or unclear
+* zero if required and not provided
+
+D. Years/history fit = 25 points
+
+* full points if requirement is met
+* half points if unclear
+* zero if clearly below requirement
+
+3. Clarity Score = 100 total
+   Use these 5 sections:
+
+* mission statement
+* project summary
+* statement of need
+* goals/objectives
+* budget narrative
+
+Each section gets:
+
+* 0 = missing or extremely vague
+* 10 = somewhat clear but basic
+* 20 = specific and clear
+
+Clarity Score = sum of the 5 section scores
+
+Use simple rules:
+
+* very short text or generic phrases = lower score
+* measurable goals = higher score
+* budget narrative with percentages or categories = higher score
+* specific who/what/where language = higher score
+
+4. Purpose Match Score = 100 total
+   A. Keyword match = 60 points
+   Formula:
+   (keyword hits / total important keywords checked) * 60
+   Cap at 60
+
+B. Rule-based purpose fit = 40 points
+Give:
+
+* 40 if clearly fits the selected grant purpose
+* 20 if partial fit
+* 0 if weak fit
+
+Use examples like:
+
+* ongoing operations strongly fit General Operating Support
+* San Jose arts organizations strongly fit San Jose Operating Grant
+* wildfire/fire resilience strongly fit Wildfire Prevention
+
+Now map the internal logic to status using this order:
+
+1. If important required items are missing:
+   status = Missing Required Documents
+
+2. Else if Clarity Score < 45:
+   status = Needs Clarification
+
+3. Else if Eligibility Fit Score < 50:
+   status = Possible Eligibility Issue
+
+4. Else if Completion Score >= 80 AND Eligibility Fit Score >= 70 AND Clarity Score >= 65 AND Purpose Match Score >= 70:
+   status = Nearly Ready to Submit
+
+5. Else:
+   status = More Information Needed
+
+Now generate the applicant-facing outputs from the logic:
+
+1. looks complete
+   List what clearly passed
+
+2. still missing
+   List required items not provided
+
+3. needs clarification
+   List weak sections based on low clarity section scores
+
+4. eligibility notes
+   Generate plain-language notes based on eligibility checks using:
+
+* appears to meet
+* may need confirmation
+* may not meet
+
+5. recommended next steps
+   Generate next steps based on the weakest areas:
+
+* missing items
+* low clarity
+* nonprofit/fiscal sponsor issue
+* geography mismatch
+* final review if almost ready
+
+Implementation instructions:
+
+* connect this to my existing submit/results flow
+* do not break current components
+* add comments showing where the evaluation happens
+* use current form data and uploaded docs if available
+* if uploaded docs are not fully implemented, simulate missing-item checks from the current available fields
+* at the end, tell me where the logic lives and where it is called

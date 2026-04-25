@@ -444,47 +444,121 @@ export default function ApplicationWorkspacePage() {
             </div>
           </TabsContent>
 
+          {/* Pre-Score Report tab — rendered from evaluateApplication() output stored in aiFeedback */}
           <TabsContent value="report" className="mt-0">
             {app.aiFeedback ? (
-              <div className="space-y-8 bg-background p-8 rounded-xl border shadow-sm max-w-4xl mx-auto">
-                <div className="text-center space-y-4 pb-8 border-b">
-                  <div className={`w-24 h-24 mx-auto rounded-full flex items-center justify-center text-4xl font-bold text-white shadow-lg
-                    ${app.aiFeedback.grade === 'A' ? 'bg-emerald-500' : 
-                      app.aiFeedback.grade === 'B' ? 'bg-blue-500' : 
-                      app.aiFeedback.grade === 'C' ? 'bg-amber-500' : 
-                      app.aiFeedback.grade === 'D' ? 'bg-orange-500' : 'bg-red-500'}`}>
-                    {app.aiFeedback.grade}
+              <div className="space-y-6 bg-background p-8 rounded-xl border shadow-sm max-w-4xl mx-auto">
+
+                {/* Status header */}
+                <div className="pb-6 border-b space-y-2">
+                  <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium">Pre-Score Report</p>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <EvaluationStatusBadge status={String(app.aiFeedback.status ?? "")} />
+                    <span className="text-sm text-muted-foreground">
+                      Evaluated {formatDistanceToNow(new Date(app.updatedAt))} ago
+                    </span>
                   </div>
-                  <div className="text-3xl font-extrabold text-foreground">{app.aiFeedback.overallScore} / 100</div>
-                  <h2 className="text-xl font-medium text-muted-foreground">{app.aiFeedback.headline}</h2>
-                  <p className="text-sm text-muted-foreground">Pre-Scoring Report — {formatDistanceToNow(new Date(app.updatedAt))} ago</p>
+                  <p className="text-sm text-muted-foreground">
+                    {String(app.aiFeedback.status) === "Nearly Ready to Submit"
+                      ? "Your application looks strong. Complete the final review and proceed to submission."
+                      : String(app.aiFeedback.status) === "Missing Required Documents"
+                      ? "Some required items are missing. Fill them in to continue."
+                      : String(app.aiFeedback.status) === "Needs Clarification"
+                      ? "Your application needs more detail in key sections before it is ready."
+                      : String(app.aiFeedback.status) === "Possible Eligibility Issue"
+                      ? "There may be an eligibility concern. Review the notes below."
+                      : "Your application has gaps. Review what still needs attention below."}
+                  </p>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-8">
-                  <div className="space-y-4">
-                    <h3 className="font-semibold flex items-center gap-2 text-emerald-700"><CheckCircle2Icon className="w-5 h-5" /> Strengths</h3>
+                <div className="grid md:grid-cols-2 gap-6">
+                  {/* Looks complete */}
+                  {Array.isArray(app.aiFeedback.looksComplete) && app.aiFeedback.looksComplete.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold flex items-center gap-2 text-emerald-700 text-sm uppercase tracking-wide">
+                        <CheckCircle2Icon className="w-4 h-4" /> Looks Complete
+                      </h3>
+                      <ul className="space-y-1.5">
+                        {(app.aiFeedback.looksComplete as string[]).map((item, i) => (
+                          <li key={i} className="text-sm flex gap-2 items-start">
+                            <div className="mt-1.5 shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Still missing */}
+                  {Array.isArray(app.aiFeedback.stillMissing) && app.aiFeedback.stillMissing.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold flex items-center gap-2 text-red-700 text-sm uppercase tracking-wide">
+                        <AlertTriangleIcon className="w-4 h-4" /> Still Missing
+                      </h3>
+                      <ul className="space-y-1.5">
+                        {(app.aiFeedback.stillMissing as string[]).map((item, i) => (
+                          <li key={i} className="text-sm flex gap-2 items-start">
+                            <div className="mt-1.5 shrink-0 w-1.5 h-1.5 rounded-full bg-red-500" />
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* Needs clarification */}
+                {Array.isArray(app.aiFeedback.needsClarification) && app.aiFeedback.needsClarification.length > 0 && (
+                  <div className="space-y-3 pt-2">
+                    <h3 className="font-semibold flex items-center gap-2 text-amber-700 text-sm uppercase tracking-wide">
+                      <InfoIcon className="w-4 h-4" /> Needs Clarification
+                    </h3>
                     <ul className="space-y-2">
-                      {app.aiFeedback.strengths?.map((s, i) => (
-                        <li key={i} className="text-sm flex gap-2"><div className="mt-1 shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-500" />{s}</li>
+                      {(app.aiFeedback.needsClarification as string[]).map((item, i) => (
+                        <li key={i} className="text-sm flex gap-2 items-start bg-amber-50 border border-amber-100 rounded-md px-3 py-2">
+                          <div className="mt-1.5 shrink-0 w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          {item}
+                        </li>
                       ))}
                     </ul>
                   </div>
-                  <div className="space-y-4">
-                    <h3 className="font-semibold flex items-center gap-2 text-amber-700"><AlertTriangleIcon className="w-5 h-5" /> Areas for Improvement</h3>
+                )}
+
+                {/* Eligibility notes */}
+                {Array.isArray(app.aiFeedback.eligibilityNotes) && app.aiFeedback.eligibilityNotes.length > 0 && (
+                  <div className="space-y-3 pt-2">
+                    <h3 className="font-semibold flex items-center gap-2 text-blue-700 text-sm uppercase tracking-wide">
+                      <InfoIcon className="w-4 h-4" /> Eligibility Notes
+                    </h3>
                     <ul className="space-y-2">
-                      {app.aiFeedback.areasForImprovement?.map((s, i) => (
-                        <li key={i} className="text-sm flex gap-2"><div className="mt-1 shrink-0 w-1.5 h-1.5 rounded-full bg-amber-500" />{s}</li>
+                      {(app.aiFeedback.eligibilityNotes as string[]).map((item, i) => (
+                        <li key={i} className="text-sm flex gap-2 items-start text-blue-900 bg-blue-50 border border-blue-100 rounded-md px-3 py-2">
+                          <div className="mt-1.5 shrink-0 w-1.5 h-1.5 rounded-full bg-blue-500" />
+                          {item}
+                        </li>
                       ))}
                     </ul>
                   </div>
-                </div>
+                )}
 
-                <div className="bg-primary/5 p-6 rounded-lg border border-primary/10">
-                  <h3 className="font-semibold mb-2">Constructive Feedback</h3>
-                  <p className="text-sm leading-relaxed">{app.aiFeedback.constructiveFeedback}</p>
-                </div>
+                {/* Recommended next steps */}
+                {Array.isArray(app.aiFeedback.recommendedNextSteps) && app.aiFeedback.recommendedNextSteps.length > 0 && (
+                  <div className="space-y-3 pt-2 bg-primary/5 rounded-lg border border-primary/10 p-5">
+                    <h3 className="font-semibold flex items-center gap-2 text-primary text-sm uppercase tracking-wide">
+                      <ChevronRightIcon className="w-4 h-4" /> Recommended Next Steps
+                    </h3>
+                    <ol className="space-y-2">
+                      {(app.aiFeedback.recommendedNextSteps as string[]).map((item, i) => (
+                        <li key={i} className="text-sm flex gap-3 items-start">
+                          <span className="shrink-0 font-bold text-primary">{i + 1}.</span>
+                          {item}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
 
-                <div className="flex justify-between pt-8 border-t">
+                <div className="flex justify-between pt-4 border-t">
                   <Button variant="outline" onClick={() => setActiveTab("form")}>← Edit Application</Button>
                   <Button onClick={() => setActiveTab("submit")}>Proceed to Final Submission →</Button>
                 </div>
@@ -549,15 +623,28 @@ function FeedbackCard({ feedback }: { feedback: any }) {
   if (!feedback) return null;
   return (
     <div className={`mt-2 p-3 rounded-md border text-sm flex flex-col gap-2 ${feedback.score >= 75 ? 'bg-emerald-50 border-emerald-200' : feedback.score >= 50 ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'}`}>
-      <div className="flex items-center justify-between">
-        <strong className={feedback.score >= 75 ? 'text-emerald-800' : feedback.score >= 50 ? 'text-amber-800' : 'text-red-800'}>Section Score: {feedback.score}</strong>
-        <div className="flex gap-2">
-          <Badge variant="outline" className="text-[10px] h-5 px-1 bg-white">Clarity: {feedback.clarity}</Badge>
-          <Badge variant="outline" className="text-[10px] h-5 px-1 bg-white">Feas: {feedback.feasibility}</Badge>
-          <Badge variant="outline" className="text-[10px] h-5 px-1 bg-white">Align: {feedback.alignment}</Badge>
-        </div>
-      </div>
       <p className="text-muted-foreground">{feedback.feedback}</p>
     </div>
+  );
+}
+
+/**
+ * EvaluationStatusBadge
+ * Renders the applicant-facing status label from evaluateApplication().
+ * Color mapping matches the 5 possible statuses — no raw score is shown.
+ */
+function EvaluationStatusBadge({ status }: { status: string }) {
+  const config: Record<string, { bg: string; text: string; border: string }> = {
+    "Nearly Ready to Submit":    { bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200" },
+    "More Information Needed":   { bg: "bg-amber-50",   text: "text-amber-800",   border: "border-amber-200"   },
+    "Missing Required Documents":{ bg: "bg-red-50",     text: "text-red-800",     border: "border-red-200"     },
+    "Needs Clarification":       { bg: "bg-orange-50",  text: "text-orange-800",  border: "border-orange-200"  },
+    "Possible Eligibility Issue":{ bg: "bg-blue-50",    text: "text-blue-800",    border: "border-blue-200"    },
+  };
+  const style = config[status] ?? { bg: "bg-muted", text: "text-foreground", border: "border-border" };
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold border ${style.bg} ${style.text} ${style.border}`}>
+      {status || "Evaluation Pending"}
+    </span>
   );
 }
