@@ -74,14 +74,10 @@ export default function Library() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-background max-w-5xl mx-auto flex flex-col shadow-xl">
+    <div className="min-h-[calc(100dvh-56px)] bg-background max-w-5xl mx-auto flex flex-col shadow-xl">
       {/* Header */}
       <header className="flex items-center justify-between p-4 sm:p-6 border-b bg-card sticky top-0 z-10">
         <div className="flex items-center gap-4">
-          <Link href="/" className="inline-flex items-center justify-center rounded-full w-10 h-10 hover:bg-accent hover:text-accent-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <ArrowLeftIcon className="w-5 h-5" />
-            <span className="sr-only">Back to Chat</span>
-          </Link>
           <div>
             <h1 className="font-semibold text-xl leading-tight">Knowledge Base</h1>
             <p className="text-sm text-muted-foreground hidden sm:block">Reference documents for the grant assistant</p>

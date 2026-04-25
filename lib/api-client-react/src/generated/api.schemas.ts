@@ -53,3 +53,160 @@ export interface GrantStats {
   topicCount: number;
   topics: string[];
 }
+
+export interface GrantSearchParams {
+  keyword?: string;
+  /** Pipe-separated: posted|forecasted|closed */
+  oppStatuses?: string;
+  rows?: number;
+  startRecordNum?: number;
+  /** Pipe-separated eligibility codes */
+  eligibilities?: string;
+  fundingCategories?: string;
+  fundingInstruments?: string;
+  agencies?: string;
+  sortBy?: string;
+}
+
+export interface GrantOpportunityHit {
+  id: string;
+  number: string;
+  title: string;
+  agencyCode: string;
+  agency: string;
+  openDate: string;
+  closeDate?: string;
+  oppStatus: string;
+  docType?: string;
+  cfdaList?: string[];
+}
+
+export interface GrantStatusOption {
+  label: string;
+  value: string;
+  count: number;
+}
+
+export interface GrantSearchResult {
+  hitCount: number;
+  startRecord: number;
+  oppHits: GrantOpportunityHit[];
+  oppStatusOptions?: GrantStatusOption[];
+}
+
+export type GrantOpportunityDetailSynopsis = {
+  agencyName?: string;
+  agencyPhone?: string;
+  agencyContactEmail?: string;
+  synopsisDesc?: string;
+  responseDate?: string;
+  postDate?: string;
+  archiveDate?: string;
+  /** @nullable */
+  awardCeiling?: number | null;
+  /** @nullable */
+  awardFloor?: number | null;
+  /** @nullable */
+  estimatedFunding?: number | null;
+  /** @nullable */
+  applicantEligibilityDesc?: string | null;
+  /** @nullable */
+  costSharingOrMatchingReq?: string | null;
+  /** @nullable */
+  sendEmail?: string | null;
+  [key: string]: unknown;
+};
+
+export type GrantOpportunityDetailEligibilitiesItem = {
+  eligibilityCode?: string;
+  eligibilityDesc?: string;
+  [key: string]: unknown;
+};
+
+export type GrantOpportunityDetailCfdasItem = { [key: string]: unknown };
+
+export type GrantOpportunityDetailFundingInstrumentsItem = {
+  [key: string]: unknown;
+};
+
+export type GrantOpportunityDetailFundingCategoriesItem = {
+  [key: string]: unknown;
+};
+
+export interface GrantOpportunityDetail {
+  id: string;
+  opportunityNumber?: string;
+  opportunityTitle: string;
+  owningAgencyCode?: string;
+  synopsis?: GrantOpportunityDetailSynopsis;
+  eligibilities?: GrantOpportunityDetailEligibilitiesItem[];
+  cfdas?: GrantOpportunityDetailCfdasItem[];
+  fundingInstruments?: GrantOpportunityDetailFundingInstrumentsItem[];
+  fundingCategories?: GrantOpportunityDetailFundingCategoriesItem[];
+  [key: string]: unknown;
+}
+
+export interface ApplicantProfile {
+  orgName: string;
+  /** e.g. nonprofit, university, tribal, for-profit, individual */
+  orgType: string;
+  mission?: string;
+  projectTitle?: string;
+  projectSummary: string;
+  targetPopulation?: string;
+  geographicFocus?: string;
+  fundingNeeded?: string;
+  priorGrantExperience?: string;
+  hasIRS501c3?: boolean;
+  hasBoardOfDirectors?: boolean;
+  hasFinancials?: boolean;
+  hasEvalPlan?: boolean;
+  teamCapacity?: string;
+}
+
+export interface AssessRequest {
+  grantDetail: GrantOpportunityDetail;
+  applicantProfile: ApplicantProfile;
+}
+
+export interface FitDimension {
+  label: string;
+  /** 0-100 */
+  score: number;
+  explanation: string;
+}
+
+export interface FitWarning {
+  /** critical | warning | info */
+  severity: string;
+  message: string;
+}
+
+export interface FitAssessment {
+  /** 0-100 overall fit score */
+  overallScore: number;
+  /** Strong Match | Good Fit | Moderate Fit | Weak Match */
+  fitLabel: string;
+  summary: string;
+  dimensions: FitDimension[];
+  strengths: string[];
+  weaknesses: string[];
+  warnings: FitWarning[];
+  recommendations: string[];
+  checklist: string[];
+}
+
+export interface DraftRequest {
+  /** project_summary | need_statement | goals_and_objectives | outcomes | budget_justification | organizational_capacity | evaluation_plan */
+  section: string;
+  grantDetail: GrantOpportunityDetail;
+  applicantProfile: ApplicantProfile;
+}
+
+export interface DraftResponse {
+  section: string;
+  title: string;
+  content: string;
+  wordCount: number;
+  tips: string[];
+}

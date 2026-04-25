@@ -12,13 +12,14 @@ tags:
     description: Health operations
   - name: grants
     description: Grant Application Assistant RAG operations
+  - name: grants-gov
+    description: Live Grants.gov search and AI applicant tools
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -31,7 +32,6 @@ paths:
       operationId: askGrantQuestion
       tags: [grants]
       summary: Ask a question
-      description: Run the RAG pipeline against the grant knowledge base and return a grounded answer with sources.
       requestBody:
         required: true
         content:
@@ -56,7 +56,6 @@ paths:
       operationId: listGrantDocuments
       tags: [grants]
       summary: List documents
-      description: Returns metadata for every document currently loaded in the knowledge base.
       responses:
         "200":
           description: Documents
@@ -70,7 +69,6 @@ paths:
       operationId: uploadGrantDocument
       tags: [grants]
       summary: Upload a document
-      description: Adds a new text document to the knowledge base. The server splits it into chunks and indexes it for retrieval.
       requestBody:
         required: true
         content:
@@ -95,7 +93,6 @@ paths:
       operationId: getGrantStats
       tags: [grants]
       summary: Knowledge base stats
-      description: Returns counts and quick facts about the knowledge base for the dashboard.
       responses:
         "200":
           description: Stats
@@ -108,7 +105,6 @@ paths:
       operationId: getSuggestedQuestions
       tags: [grants]
       summary: Suggested questions
-      description: Returns a curated list of starter questions the user can ask.
       responses:
         "200":
           description: Suggested questions
@@ -118,6 +114,114 @@ paths:
                 type: array
                 items:
                   type: string
+
+  # ──────────────────────────────────────────────────────────
+  # Grants.gov live search + AI applicant tools
+  # ──────────────────────────────────────────────────────────
+  /grants-gov/search:
+    post:
+      operationId: searchGrantsGov
+      tags: [grants-gov]
+      summary: Search live grant opportunities
+      description: Proxy to Grants.gov search API returning live open/forecasted opportunities.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantSearchParams"
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantSearchResult"
+        "500":
+          description: Upstream error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /grants-gov/opportunity/{oppId}:
+    get:
+      operationId: getGrantOpportunity
+      tags: [grants-gov]
+      summary: Get grant opportunity details
+      description: Returns full details for a single Grants.gov opportunity including synopsis, eligibility, and funding info.
+      parameters:
+        - name: oppId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Opportunity details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantOpportunityDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /grants-gov/assess:
+    post:
+      operationId: assessGrantFit
+      tags: [grants-gov]
+      summary: AI fit assessment
+      description: Uses AI to analyze how well an applicant profile matches a grant opportunity and returns a structured fit report with scores, strengths, risks, and recommended next steps.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssessRequest"
+      responses:
+        "200":
+          description: Fit assessment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FitAssessment"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /grants-gov/draft:
+    post:
+      operationId: draftGrantSection
+      tags: [grants-gov]
+      summary: Draft a grant application section
+      description: Uses AI to draft a specified section of a grant application based on the applicant profile and the target opportunity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DraftRequest"
+      responses:
+        "200":
+          description: Drafted section
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -125,23 +229,24 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
+
     ErrorResponse:
       type: object
       properties:
         error:
           type: string
-      required:
-        - error
+      required: [error]
+
+    # ─── RAG schemas ───────────────────────────────────────────
     AskRequest:
       type: object
       properties:
         question:
           type: string
           minLength: 1
-      required:
-        - question
+      required: [question]
+
     SourceChunk:
       type: object
       properties:
@@ -155,12 +260,8 @@ components:
           type: string
         score:
           type: number
-      required:
-        - documentId
-        - documentTitle
-        - chunkIndex
-        - text
-        - score
+      required: [documentId, documentTitle, chunkIndex, text, score]
+
     AskResponse:
       type: object
       properties:
@@ -170,9 +271,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SourceChunk"
-      required:
-        - answer
-        - sources
+      required: [answer, sources]
+
     UploadRequest:
       type: object
       properties:
@@ -182,9 +282,8 @@ components:
         text:
           type: string
           minLength: 1
-      required:
-        - title
-        - text
+      required: [title, text]
+
     GrantDocument:
       type: object
       properties:
@@ -200,13 +299,8 @@ components:
           type: string
         preview:
           type: string
-      required:
-        - id
-        - title
-        - chunkCount
-        - charCount
-        - createdAt
-        - preview
+      required: [id, title, chunkCount, charCount, createdAt, preview]
+
     GrantStats:
       type: object
       properties:
@@ -220,8 +314,287 @@ components:
           type: array
           items:
             type: string
-      required:
-        - documentCount
-        - chunkCount
-        - topicCount
-        - topics
+      required: [documentCount, chunkCount, topicCount, topics]
+
+    # ─── Grants.gov search schemas ─────────────────────────────
+    GrantSearchParams:
+      type: object
+      properties:
+        keyword:
+          type: string
+        oppStatuses:
+          type: string
+          description: "Pipe-separated: posted|forecasted|closed"
+        rows:
+          type: integer
+        startRecordNum:
+          type: integer
+        eligibilities:
+          type: string
+          description: "Pipe-separated eligibility codes"
+        fundingCategories:
+          type: string
+        fundingInstruments:
+          type: string
+        agencies:
+          type: string
+        sortBy:
+          type: string
+
+    GrantOpportunityHit:
+      type: object
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+        title:
+          type: string
+        agencyCode:
+          type: string
+        agency:
+          type: string
+        openDate:
+          type: string
+        closeDate:
+          type: string
+        oppStatus:
+          type: string
+        docType:
+          type: string
+        cfdaList:
+          type: array
+          items:
+            type: string
+      required: [id, number, title, agencyCode, agency, openDate, oppStatus]
+
+    GrantStatusOption:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+        count:
+          type: integer
+      required: [label, value, count]
+
+    GrantSearchResult:
+      type: object
+      properties:
+        hitCount:
+          type: integer
+        startRecord:
+          type: integer
+        oppHits:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrantOpportunityHit"
+        oppStatusOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrantStatusOption"
+      required: [hitCount, startRecord, oppHits]
+
+    GrantOpportunityDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        opportunityNumber:
+          type: string
+        opportunityTitle:
+          type: string
+        owningAgencyCode:
+          type: string
+        synopsis:
+          type: object
+          properties:
+            agencyName:
+              type: string
+            agencyPhone:
+              type: string
+            agencyContactEmail:
+              type: string
+            synopsisDesc:
+              type: string
+            responseDate:
+              type: string
+            postDate:
+              type: string
+            archiveDate:
+              type: string
+            awardCeiling:
+              type: ["number", "null"]
+            awardFloor:
+              type: ["number", "null"]
+            estimatedFunding:
+              type: ["number", "null"]
+            applicantEligibilityDesc:
+              type: ["string", "null"]
+            costSharingOrMatchingReq:
+              type: ["string", "null"]
+            sendEmail:
+              type: ["string", "null"]
+          additionalProperties: true
+        eligibilities:
+          type: array
+          items:
+            type: object
+            properties:
+              eligibilityCode:
+                type: string
+              eligibilityDesc:
+                type: string
+            additionalProperties: true
+        cfdas:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        fundingInstruments:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        fundingCategories:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      additionalProperties: true
+      required: [id, opportunityTitle]
+
+    # ─── Applicant profile ─────────────────────────────────────
+    ApplicantProfile:
+      type: object
+      properties:
+        orgName:
+          type: string
+        orgType:
+          type: string
+          description: "e.g. nonprofit, university, tribal, for-profit, individual"
+        mission:
+          type: string
+        projectTitle:
+          type: string
+        projectSummary:
+          type: string
+        targetPopulation:
+          type: string
+        geographicFocus:
+          type: string
+        fundingNeeded:
+          type: string
+        priorGrantExperience:
+          type: string
+        hasIRS501c3:
+          type: boolean
+        hasBoardOfDirectors:
+          type: boolean
+        hasFinancials:
+          type: boolean
+        hasEvalPlan:
+          type: boolean
+        teamCapacity:
+          type: string
+      required: [orgName, orgType, projectSummary]
+
+    # ─── AI assessment ─────────────────────────────────────────
+    AssessRequest:
+      type: object
+      properties:
+        grantDetail:
+          $ref: "#/components/schemas/GrantOpportunityDetail"
+        applicantProfile:
+          $ref: "#/components/schemas/ApplicantProfile"
+      required: [grantDetail, applicantProfile]
+
+    FitDimension:
+      type: object
+      properties:
+        label:
+          type: string
+        score:
+          type: integer
+          description: "0-100"
+        explanation:
+          type: string
+      required: [label, score, explanation]
+
+    FitWarning:
+      type: object
+      properties:
+        severity:
+          type: string
+          description: "critical | warning | info"
+        message:
+          type: string
+      required: [severity, message]
+
+    FitAssessment:
+      type: object
+      properties:
+        overallScore:
+          type: integer
+          description: "0-100 overall fit score"
+        fitLabel:
+          type: string
+          description: "Strong Match | Good Fit | Moderate Fit | Weak Match"
+        summary:
+          type: string
+        dimensions:
+          type: array
+          items:
+            $ref: "#/components/schemas/FitDimension"
+        strengths:
+          type: array
+          items:
+            type: string
+        weaknesses:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/FitWarning"
+        recommendations:
+          type: array
+          items:
+            type: string
+        checklist:
+          type: array
+          items:
+            type: string
+      required: [overallScore, fitLabel, summary, dimensions, strengths, weaknesses, warnings, recommendations, checklist]
+
+    # ─── Draft writing ─────────────────────────────────────────
+    DraftRequest:
+      type: object
+      properties:
+        section:
+          type: string
+          description: "project_summary | need_statement | goals_and_objectives | outcomes | budget_justification | organizational_capacity | evaluation_plan"
+        grantDetail:
+          $ref: "#/components/schemas/GrantOpportunityDetail"
+        applicantProfile:
+          $ref: "#/components/schemas/ApplicantProfile"
+      required: [section, grantDetail, applicantProfile]
+
+    DraftResponse:
+      type: object
+      properties:
+        section:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        wordCount:
+          type: integer
+        tips:
+          type: array
+          items:
+            type: string
+      required: [section, title, content, wordCount, tips]

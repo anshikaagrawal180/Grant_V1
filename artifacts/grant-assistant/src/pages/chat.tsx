@@ -5,7 +5,7 @@ import {
   useGetSuggestedQuestions, 
   getGetSuggestedQuestionsQueryKey 
 } from "@workspace/api-client-react";
-import type { SourceChunk } from "@workspace/api-client-react/src/generated/api.schemas";
+import type { SourceChunk } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
@@ -97,23 +97,8 @@ export default function Chat() {
   };
 
   return (
-    <div className="flex flex-col h-[100dvh] max-w-3xl mx-auto bg-background shadow-xl">
-      {/* Header */}
-      <header className="flex items-center justify-between p-4 border-b bg-card z-10 sticky top-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-            <SparklesIcon className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="font-semibold text-lg leading-tight">Grant Assistant</h1>
-            <p className="text-xs text-muted-foreground">Your trusted guide to grant funding</p>
-          </div>
-        </div>
-        <Link href="/library" className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 border border-input bg-background shadow-sm gap-2">
-          <BookOpenIcon className="w-4 h-4" />
-          <span className="hidden sm:inline">Knowledge Base</span>
-        </Link>
-      </header>
+    <div className="flex flex-col h-[calc(100dvh-56px)] max-w-3xl mx-auto bg-background shadow-xl">
+      {/* Header Removed for Global Nav */}
 
       {/* Main Chat Area */}
       <div 

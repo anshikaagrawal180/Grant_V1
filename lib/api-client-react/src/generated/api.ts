@@ -19,8 +19,15 @@ import type {
 import type {
   AskRequest,
   AskResponse,
+  AssessRequest,
+  DraftRequest,
+  DraftResponse,
   ErrorResponse,
+  FitAssessment,
   GrantDocument,
+  GrantOpportunityDetail,
+  GrantSearchParams,
+  GrantSearchResult,
   GrantStats,
   HealthStatus,
   UploadRequest,
@@ -36,7 +43,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -112,7 +118,6 @@ export function useHealthCheck<
 }
 
 /**
- * Run the RAG pipeline against the grant knowledge base and return a grounded answer with sources.
  * @summary Ask a question
  */
 export const getAskGrantQuestionUrl = () => {
@@ -199,7 +204,6 @@ export const useAskGrantQuestion = <
 };
 
 /**
- * Returns metadata for every document currently loaded in the knowledge base.
  * @summary List documents
  */
 export const getListGrantDocumentsUrl = () => {
@@ -275,7 +279,6 @@ export function useListGrantDocuments<
 }
 
 /**
- * Adds a new text document to the knowledge base. The server splits it into chunks and indexes it for retrieval.
  * @summary Upload a document
  */
 export const getUploadGrantDocumentUrl = () => {
@@ -362,7 +365,6 @@ export const useUploadGrantDocument = <
 };
 
 /**
- * Returns counts and quick facts about the knowledge base for the dashboard.
  * @summary Knowledge base stats
  */
 export const getGetGrantStatsUrl = () => {
@@ -438,7 +440,6 @@ export function useGetGrantStats<
 }
 
 /**
- * Returns a curated list of starter questions the user can ask.
  * @summary Suggested questions
  */
 export const getGetSuggestedQuestionsUrl = () => {
@@ -512,3 +513,353 @@ export function useGetSuggestedQuestions<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Proxy to Grants.gov search API returning live open/forecasted opportunities.
+ * @summary Search live grant opportunities
+ */
+export const getSearchGrantsGovUrl = () => {
+  return `/api/grants-gov/search`;
+};
+
+export const searchGrantsGov = async (
+  grantSearchParams: GrantSearchParams,
+  options?: RequestInit,
+): Promise<GrantSearchResult> => {
+  return customFetch<GrantSearchResult>(getSearchGrantsGovUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(grantSearchParams),
+  });
+};
+
+export const getSearchGrantsGovMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof searchGrantsGov>>,
+    TError,
+    { data: BodyType<GrantSearchParams> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof searchGrantsGov>>,
+  TError,
+  { data: BodyType<GrantSearchParams> },
+  TContext
+> => {
+  const mutationKey = ["searchGrantsGov"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof searchGrantsGov>>,
+    { data: BodyType<GrantSearchParams> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return searchGrantsGov(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SearchGrantsGovMutationResult = NonNullable<
+  Awaited<ReturnType<typeof searchGrantsGov>>
+>;
+export type SearchGrantsGovMutationBody = BodyType<GrantSearchParams>;
+export type SearchGrantsGovMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Search live grant opportunities
+ */
+export const useSearchGrantsGov = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof searchGrantsGov>>,
+    TError,
+    { data: BodyType<GrantSearchParams> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof searchGrantsGov>>,
+  TError,
+  { data: BodyType<GrantSearchParams> },
+  TContext
+> => {
+  return useMutation(getSearchGrantsGovMutationOptions(options));
+};
+
+/**
+ * Returns full details for a single Grants.gov opportunity including synopsis, eligibility, and funding info.
+ * @summary Get grant opportunity details
+ */
+export const getGetGrantOpportunityUrl = (oppId: string) => {
+  return `/api/grants-gov/opportunity/${oppId}`;
+};
+
+export const getGrantOpportunity = async (
+  oppId: string,
+  options?: RequestInit,
+): Promise<GrantOpportunityDetail> => {
+  return customFetch<GrantOpportunityDetail>(getGetGrantOpportunityUrl(oppId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGrantOpportunityQueryKey = (oppId: string) => {
+  return [`/api/grants-gov/opportunity/${oppId}`] as const;
+};
+
+export const getGetGrantOpportunityQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGrantOpportunity>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  oppId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGrantOpportunity>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetGrantOpportunityQueryKey(oppId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getGrantOpportunity>>
+  > = ({ signal }) => getGrantOpportunity(oppId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!oppId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGrantOpportunity>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGrantOpportunityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGrantOpportunity>>
+>;
+export type GetGrantOpportunityQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get grant opportunity details
+ */
+
+export function useGetGrantOpportunity<
+  TData = Awaited<ReturnType<typeof getGrantOpportunity>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  oppId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGrantOpportunity>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGrantOpportunityQueryOptions(oppId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Uses AI to analyze how well an applicant profile matches a grant opportunity and returns a structured fit report with scores, strengths, risks, and recommended next steps.
+ * @summary AI fit assessment
+ */
+export const getAssessGrantFitUrl = () => {
+  return `/api/grants-gov/assess`;
+};
+
+export const assessGrantFit = async (
+  assessRequest: AssessRequest,
+  options?: RequestInit,
+): Promise<FitAssessment> => {
+  return customFetch<FitAssessment>(getAssessGrantFitUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(assessRequest),
+  });
+};
+
+export const getAssessGrantFitMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof assessGrantFit>>,
+    TError,
+    { data: BodyType<AssessRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof assessGrantFit>>,
+  TError,
+  { data: BodyType<AssessRequest> },
+  TContext
+> => {
+  const mutationKey = ["assessGrantFit"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof assessGrantFit>>,
+    { data: BodyType<AssessRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return assessGrantFit(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AssessGrantFitMutationResult = NonNullable<
+  Awaited<ReturnType<typeof assessGrantFit>>
+>;
+export type AssessGrantFitMutationBody = BodyType<AssessRequest>;
+export type AssessGrantFitMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary AI fit assessment
+ */
+export const useAssessGrantFit = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof assessGrantFit>>,
+    TError,
+    { data: BodyType<AssessRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof assessGrantFit>>,
+  TError,
+  { data: BodyType<AssessRequest> },
+  TContext
+> => {
+  return useMutation(getAssessGrantFitMutationOptions(options));
+};
+
+/**
+ * Uses AI to draft a specified section of a grant application based on the applicant profile and the target opportunity.
+ * @summary Draft a grant application section
+ */
+export const getDraftGrantSectionUrl = () => {
+  return `/api/grants-gov/draft`;
+};
+
+export const draftGrantSection = async (
+  draftRequest: DraftRequest,
+  options?: RequestInit,
+): Promise<DraftResponse> => {
+  return customFetch<DraftResponse>(getDraftGrantSectionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(draftRequest),
+  });
+};
+
+export const getDraftGrantSectionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof draftGrantSection>>,
+    TError,
+    { data: BodyType<DraftRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof draftGrantSection>>,
+  TError,
+  { data: BodyType<DraftRequest> },
+  TContext
+> => {
+  const mutationKey = ["draftGrantSection"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof draftGrantSection>>,
+    { data: BodyType<DraftRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return draftGrantSection(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DraftGrantSectionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof draftGrantSection>>
+>;
+export type DraftGrantSectionMutationBody = BodyType<DraftRequest>;
+export type DraftGrantSectionMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Draft a grant application section
+ */
+export const useDraftGrantSection = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof draftGrantSection>>,
+    TError,
+    { data: BodyType<DraftRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof draftGrantSection>>,
+  TError,
+  { data: BodyType<DraftRequest> },
+  TContext
+> => {
+  return useMutation(getDraftGrantSectionMutationOptions(options));
+};

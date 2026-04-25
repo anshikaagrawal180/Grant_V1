@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,7 +15,6 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Run the RAG pipeline against the grant knowledge base and return a grounded answer with sources.
  * @summary Ask a question
  */
 
@@ -38,7 +36,6 @@ export const AskGrantQuestionResponse = zod.object({
 });
 
 /**
- * Returns metadata for every document currently loaded in the knowledge base.
  * @summary List documents
  */
 export const ListGrantDocumentsResponseItem = zod.object({
@@ -54,7 +51,6 @@ export const ListGrantDocumentsResponse = zod.array(
 );
 
 /**
- * Adds a new text document to the knowledge base. The server splits it into chunks and indexes it for retrieval.
  * @summary Upload a document
  */
 
@@ -73,7 +69,6 @@ export const UploadGrantDocumentResponse = zod.object({
 });
 
 /**
- * Returns counts and quick facts about the knowledge base for the dashboard.
  * @summary Knowledge base stats
  */
 export const GetGrantStatsResponse = zod.object({
@@ -84,10 +79,270 @@ export const GetGrantStatsResponse = zod.object({
 });
 
 /**
- * Returns a curated list of starter questions the user can ask.
  * @summary Suggested questions
  */
 export const GetSuggestedQuestionsResponseItem = zod.string();
 export const GetSuggestedQuestionsResponse = zod.array(
   GetSuggestedQuestionsResponseItem,
 );
+
+/**
+ * Proxy to Grants.gov search API returning live open/forecasted opportunities.
+ * @summary Search live grant opportunities
+ */
+export const SearchGrantsGovBody = zod.object({
+  keyword: zod.string().optional(),
+  oppStatuses: zod
+    .string()
+    .optional()
+    .describe("Pipe-separated: posted|forecasted|closed"),
+  rows: zod.number().optional(),
+  startRecordNum: zod.number().optional(),
+  eligibilities: zod
+    .string()
+    .optional()
+    .describe("Pipe-separated eligibility codes"),
+  fundingCategories: zod.string().optional(),
+  fundingInstruments: zod.string().optional(),
+  agencies: zod.string().optional(),
+  sortBy: zod.string().optional(),
+});
+
+export const SearchGrantsGovResponse = zod.object({
+  hitCount: zod.number(),
+  startRecord: zod.number(),
+  oppHits: zod.array(
+    zod.object({
+      id: zod.string(),
+      number: zod.string(),
+      title: zod.string(),
+      agencyCode: zod.string(),
+      agency: zod.string(),
+      openDate: zod.string(),
+      closeDate: zod.string().optional(),
+      oppStatus: zod.string(),
+      docType: zod.string().optional(),
+      cfdaList: zod.array(zod.string()).optional(),
+    }),
+  ),
+  oppStatusOptions: zod
+    .array(
+      zod.object({
+        label: zod.string(),
+        value: zod.string(),
+        count: zod.number(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * Returns full details for a single Grants.gov opportunity including synopsis, eligibility, and funding info.
+ * @summary Get grant opportunity details
+ */
+export const GetGrantOpportunityParams = zod.object({
+  oppId: zod.coerce.string(),
+});
+
+export const GetGrantOpportunityResponse = zod.object({
+  id: zod.string(),
+  opportunityNumber: zod.string().optional(),
+  opportunityTitle: zod.string(),
+  owningAgencyCode: zod.string().optional(),
+  synopsis: zod
+    .object({
+      agencyName: zod.string().optional(),
+      agencyPhone: zod.string().optional(),
+      agencyContactEmail: zod.string().optional(),
+      synopsisDesc: zod.string().optional(),
+      responseDate: zod.string().optional(),
+      postDate: zod.string().optional(),
+      archiveDate: zod.string().optional(),
+      awardCeiling: zod.number().nullish(),
+      awardFloor: zod.number().nullish(),
+      estimatedFunding: zod.number().nullish(),
+      applicantEligibilityDesc: zod.string().nullish(),
+      costSharingOrMatchingReq: zod.string().nullish(),
+      sendEmail: zod.string().nullish(),
+    })
+    .optional(),
+  eligibilities: zod
+    .array(
+      zod.object({
+        eligibilityCode: zod.string().optional(),
+        eligibilityDesc: zod.string().optional(),
+      }),
+    )
+    .optional(),
+  cfdas: zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  fundingInstruments: zod
+    .array(zod.record(zod.string(), zod.unknown()))
+    .optional(),
+  fundingCategories: zod
+    .array(zod.record(zod.string(), zod.unknown()))
+    .optional(),
+});
+
+/**
+ * Uses AI to analyze how well an applicant profile matches a grant opportunity and returns a structured fit report with scores, strengths, risks, and recommended next steps.
+ * @summary AI fit assessment
+ */
+export const AssessGrantFitBody = zod.object({
+  grantDetail: zod.object({
+    id: zod.string(),
+    opportunityNumber: zod.string().optional(),
+    opportunityTitle: zod.string(),
+    owningAgencyCode: zod.string().optional(),
+    synopsis: zod
+      .object({
+        agencyName: zod.string().optional(),
+        agencyPhone: zod.string().optional(),
+        agencyContactEmail: zod.string().optional(),
+        synopsisDesc: zod.string().optional(),
+        responseDate: zod.string().optional(),
+        postDate: zod.string().optional(),
+        archiveDate: zod.string().optional(),
+        awardCeiling: zod.number().nullish(),
+        awardFloor: zod.number().nullish(),
+        estimatedFunding: zod.number().nullish(),
+        applicantEligibilityDesc: zod.string().nullish(),
+        costSharingOrMatchingReq: zod.string().nullish(),
+        sendEmail: zod.string().nullish(),
+      })
+      .optional(),
+    eligibilities: zod
+      .array(
+        zod.object({
+          eligibilityCode: zod.string().optional(),
+          eligibilityDesc: zod.string().optional(),
+        }),
+      )
+      .optional(),
+    cfdas: zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+    fundingInstruments: zod
+      .array(zod.record(zod.string(), zod.unknown()))
+      .optional(),
+    fundingCategories: zod
+      .array(zod.record(zod.string(), zod.unknown()))
+      .optional(),
+  }),
+  applicantProfile: zod.object({
+    orgName: zod.string(),
+    orgType: zod
+      .string()
+      .describe("e.g. nonprofit, university, tribal, for-profit, individual"),
+    mission: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    priorGrantExperience: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+    teamCapacity: zod.string().optional(),
+  }),
+});
+
+export const AssessGrantFitResponse = zod.object({
+  overallScore: zod.number().describe("0-100 overall fit score"),
+  fitLabel: zod
+    .string()
+    .describe("Strong Match | Good Fit | Moderate Fit | Weak Match"),
+  summary: zod.string(),
+  dimensions: zod.array(
+    zod.object({
+      label: zod.string(),
+      score: zod.number().describe("0-100"),
+      explanation: zod.string(),
+    }),
+  ),
+  strengths: zod.array(zod.string()),
+  weaknesses: zod.array(zod.string()),
+  warnings: zod.array(
+    zod.object({
+      severity: zod.string().describe("critical | warning | info"),
+      message: zod.string(),
+    }),
+  ),
+  recommendations: zod.array(zod.string()),
+  checklist: zod.array(zod.string()),
+});
+
+/**
+ * Uses AI to draft a specified section of a grant application based on the applicant profile and the target opportunity.
+ * @summary Draft a grant application section
+ */
+export const DraftGrantSectionBody = zod.object({
+  section: zod
+    .string()
+    .describe(
+      "project_summary | need_statement | goals_and_objectives | outcomes | budget_justification | organizational_capacity | evaluation_plan",
+    ),
+  grantDetail: zod.object({
+    id: zod.string(),
+    opportunityNumber: zod.string().optional(),
+    opportunityTitle: zod.string(),
+    owningAgencyCode: zod.string().optional(),
+    synopsis: zod
+      .object({
+        agencyName: zod.string().optional(),
+        agencyPhone: zod.string().optional(),
+        agencyContactEmail: zod.string().optional(),
+        synopsisDesc: zod.string().optional(),
+        responseDate: zod.string().optional(),
+        postDate: zod.string().optional(),
+        archiveDate: zod.string().optional(),
+        awardCeiling: zod.number().nullish(),
+        awardFloor: zod.number().nullish(),
+        estimatedFunding: zod.number().nullish(),
+        applicantEligibilityDesc: zod.string().nullish(),
+        costSharingOrMatchingReq: zod.string().nullish(),
+        sendEmail: zod.string().nullish(),
+      })
+      .optional(),
+    eligibilities: zod
+      .array(
+        zod.object({
+          eligibilityCode: zod.string().optional(),
+          eligibilityDesc: zod.string().optional(),
+        }),
+      )
+      .optional(),
+    cfdas: zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+    fundingInstruments: zod
+      .array(zod.record(zod.string(), zod.unknown()))
+      .optional(),
+    fundingCategories: zod
+      .array(zod.record(zod.string(), zod.unknown()))
+      .optional(),
+  }),
+  applicantProfile: zod.object({
+    orgName: zod.string(),
+    orgType: zod
+      .string()
+      .describe("e.g. nonprofit, university, tribal, for-profit, individual"),
+    mission: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    priorGrantExperience: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+    teamCapacity: zod.string().optional(),
+  }),
+});
+
+export const DraftGrantSectionResponse = zod.object({
+  section: zod.string(),
+  title: zod.string(),
+  content: zod.string(),
+  wordCount: zod.number(),
+  tips: zod.array(zod.string()),
+});

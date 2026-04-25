@@ -6,11 +6,28 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./applicantProfile";
 export * from "./askRequest";
 export * from "./askResponse";
+export * from "./assessRequest";
+export * from "./draftRequest";
+export * from "./draftResponse";
 export * from "./errorResponse";
+export * from "./fitAssessment";
+export * from "./fitDimension";
+export * from "./fitWarning";
 export * from "./grantDocument";
+export * from "./grantOpportunityDetail";
+export * from "./grantOpportunityDetailCfdasItem";
+export * from "./grantOpportunityDetailEligibilitiesItem";
+export * from "./grantOpportunityDetailFundingCategoriesItem";
+export * from "./grantOpportunityDetailFundingInstrumentsItem";
+export * from "./grantOpportunityDetailSynopsis";
+export * from "./grantOpportunityHit";
+export * from "./grantSearchParams";
+export * from "./grantSearchResult";
 export * from "./grantStats";
+export * from "./grantStatusOption";
 export * from "./healthStatus";
 export * from "./sourceChunk";
 export * from "./uploadRequest";
