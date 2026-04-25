@@ -17,11 +17,18 @@ import {
   DraftGrantSectionBody,
 } from "@workspace/api-zod";
 import { openai } from "../lib/openai-client";
+import { listLocalGrants, getLocalGrant, isLocalGrantId } from "../lib/local-grants";
 
 const router: Router = Router();
 
 const GRANTS_GOV_SEARCH = "https://apply07.grants.gov/grantsws/rest/opportunities/search/";
 const GRANTS_GOV_DETAIL = "https://apply07.grants.gov/grantsws/rest/opportunity/details";
+
+// ─── Local (hardcoded) grants ──────────────────────────────────────────────
+
+router.get("/local", (_req, res) => {
+  res.json(listLocalGrants());
+});
 
 // ─── Search ────────────────────────────────────────────────────────────────
 
@@ -89,7 +96,18 @@ router.post("/search", async (req, res) => {
 
 router.get("/opportunity/:oppId", async (req, res) => {
   const { oppId } = req.params;
-  if (!oppId || !/^\d+$/.test(oppId)) {
+  if (!oppId) {
+    res.status(400).json({ error: "Invalid oppId" });
+    return;
+  }
+
+  // Serve hardcoded local grants without hitting Grants.gov
+  if (isLocalGrantId(oppId)) {
+    res.json(getLocalGrant(oppId));
+    return;
+  }
+
+  if (!/^\d+$/.test(oppId)) {
     res.status(400).json({ error: "Invalid oppId" });
     return;
   }

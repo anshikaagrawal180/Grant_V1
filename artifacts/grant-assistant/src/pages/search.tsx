@@ -1,21 +1,44 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchGrantsGov, useListApplications, getListApplicationsQueryKey } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SearchIcon, FilterIcon, CalendarIcon, BuildingIcon, FileTextIcon, ArrowRightIcon, ChevronRightIcon } from "lucide-react";
+import { SearchIcon, FilterIcon, CalendarIcon, BuildingIcon, FileTextIcon, ArrowRightIcon, ChevronRightIcon, StarIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { sessionHeaders } from "@/lib/session";
 import { formatDistanceToNow } from "date-fns";
+
+interface LocalGrant {
+  id: string;
+  opportunityNumber: string;
+  opportunityTitle: string;
+  owningAgencyCode: string;
+  oppStatus: string;
+  synopsis: {
+    agencyName: string;
+    awardCeiling: number | null;
+    awardFloor: number | null;
+    estimatedFunding: number | null;
+    responseDateStr: string;
+    categories?: string[];
+  };
+}
 
 export default function SearchPage() {
   const [, navigate] = useLocation();
   const [keyword, setKeyword] = useState("");
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
   const [status, setStatus] = useState("posted");
+
+  const { data: localGrants = [], isLoading: localGrantsLoading } = useQuery<LocalGrant[]>({
+    queryKey: ["local-grants"],
+    queryFn: () => fetch("/api/grants-gov/local").then((r) => r.json()),
+    staleTime: Infinity,
+  });
 
   const searchMutation = useSearchGrantsGov();
   
@@ -96,6 +119,70 @@ export default function SearchPage() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+        )}
+      </section>
+
+      {/* Featured Local Grants Section */}
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <StarIcon className="w-6 h-6 text-amber-500" /> Featured Grants
+        </h2>
+
+        {localGrantsLoading ? (
+          <div className="grid sm:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
+              <Card key={i} className="shadow-sm">
+                <CardContent className="p-5">
+                  <Skeleton className="h-5 w-3/4 mb-3" />
+                  <Skeleton className="h-4 w-full mb-2" />
+                  <Skeleton className="h-4 w-1/2" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : localGrants.length === 0 ? null : (
+          <div className="grid sm:grid-cols-3 gap-4">
+            {localGrants.map((grant) => {
+              const formatAward = (lo: number | null, hi: number | null) => {
+                if (lo && hi) return `$${(lo / 1000).toFixed(0)}K – $${hi >= 1_000_000 ? (hi / 1_000_000).toFixed(0) + "M" : (hi / 1000).toFixed(0) + "K"}`;
+                if (hi) return `Up to $${hi >= 1_000_000 ? (hi / 1_000_000).toFixed(0) + "M" : (hi / 1000).toFixed(0) + "K"}`;
+                if (lo) return `From $${(lo / 1000).toFixed(0)}K`;
+                return "Competitive";
+              };
+              return (
+                <Link href={`/grant/${grant.id}`} key={grant.id}>
+                  <Card className="h-full hover:border-amber-400/60 hover:shadow-md transition-all cursor-pointer group border-amber-200/50 bg-amber-50/30">
+                    <CardContent className="p-5 flex flex-col h-full gap-3">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge variant="outline" className="text-[10px] bg-amber-50 border-amber-300 text-amber-700 font-semibold">
+                          LOCAL
+                        </Badge>
+                        {grant.synopsis.categories?.slice(0, 1).map((cat) => (
+                          <Badge key={cat} variant="secondary" className="text-[10px]">{cat}</Badge>
+                        ))}
+                      </div>
+                      <h3 className="font-bold leading-snug group-hover:text-amber-700 transition-colors line-clamp-2">
+                        {grant.opportunityTitle}
+                      </h3>
+                      <div className="flex items-center gap-1.5 text-sm text-muted-foreground mt-auto">
+                        <BuildingIcon className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                        <span className="truncate text-xs">{grant.synopsis.agencyName}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs pt-2 border-t border-amber-100">
+                        <span className="font-semibold text-emerald-700">
+                          {formatAward(grant.synopsis.awardFloor, grant.synopsis.awardCeiling)}
+                        </span>
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          <CalendarIcon className="w-3 h-3" />
+                          {grant.synopsis.responseDateStr}
+                        </span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
         )}
       </section>

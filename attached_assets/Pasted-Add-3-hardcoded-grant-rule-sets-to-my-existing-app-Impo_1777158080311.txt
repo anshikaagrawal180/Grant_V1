@@ -1,0 +1,171 @@
+Add 3 hardcoded grant rule sets to my existing app.
+
+Important:
+
+* Do not redesign the UI
+* Do not change my current flow
+* Do not add scoring logic yet
+* Do not touch the results page yet
+* Only add the grant data in a clean place that the rest of the app can use later
+
+Create 3 hardcoded grants with clear fields like:
+
+* id
+* title
+* purpose
+* eligibleApplicantTypes
+* geographyRequirement
+* nonprofitRequired
+* fiscalSponsorAllowed
+* yearsRequired
+* requiredItems
+* keywords
+* specialNotes
+
+Add these 3 grants:
+
+1. CAC General Operating Support
+   id: cac_general_operating
+   title: General Operating Support
+   purpose: Support ongoing operations of arts and cultural organizations, not one-time projects
+   eligibleApplicantTypes:
+
+* nonprofit 501(c)(3)
+* fiscally sponsored organization
+* municipal government
+* county government
+* tribal government
+* arts service organization
+* arts producing organization
+* arts presenting organization
+  geographyRequirement: California
+  nonprofitRequired: false
+  fiscalSponsorAllowed: true
+  yearsRequired: 2
+  requiredItems:
+* organization name
+* organization type
+* mission statement
+* organization background
+* project or program summary
+* target population
+* geographic focus
+* statement of need
+* goals and objectives
+* methods and activities
+* evaluation plan
+* budget narrative
+* nonprofit status or fiscal sponsor
+* financials if available
+  keywords:
+* arts
+* culture
+* creative
+* workshops
+* exhibitions
+* programming
+* artists
+* community arts
+* operations
+* staffing
+* rent
+  specialNotes:
+* supports ongoing operations, not a one-time project
+* California address required
+* at least 2 years of arts programming required
+* matched funding may be required for organizations above certain revenue thresholds
+
+2. San Jose Operating Grant
+   id: sj_operating_grant
+   title: San Jose Operating Grant
+   purpose: Unrestricted support for San Jose arts and culture organizations
+   eligibleApplicantTypes:
+
+* nonprofit 501(c)(3)
+  geographyRequirement: San Jose
+  nonprofitRequired: true
+  fiscalSponsorAllowed: false
+  yearsRequired: 3
+  requiredItems:
+* organization name
+* organization type
+* mission statement
+* San Jose location
+* years of programming in San Jose
+* project or program summary
+* target population
+* statement of need
+* goals and objectives
+* methods and activities
+* evaluation plan
+* budget narrative
+* nonprofit status
+* financial report, audit, or review
+* board information
+* workshop completion note if first-time applicant
+  keywords:
+* arts
+* culture
+* San Jose
+* community impact
+* exhibitions
+* performances
+* youth arts
+* artists
+* public programming
+  specialNotes:
+* mission must be focused on the arts
+* majority of arts programs must have been conducted in San Jose for at least 3 years
+* must offer arts activities to the public in San Jose
+* first-time applicants should attend or view the pre-application workshop
+
+3. Wildfire Prevention Grant
+   id: wildfire_prevention
+   title: Wildfire Prevention Grant Program
+   purpose: Support wildfire prevention, forest health, fire resilience, land management, and stewardship
+   eligibleApplicantTypes:
+
+* nonprofit 501(c)(3)
+* public agency
+* tribal government
+* state agency
+* federal agency
+* local public agency
+* conservation corps
+* JPA
+  geographyRequirement: RMC approved territory in eastern Los Angeles County or western Orange County
+  nonprofitRequired: false
+  fiscalSponsorAllowed: false
+  yearsRequired: 0
+  requiredItems:
+* organization name
+* organization type
+* project summary
+* project location
+* statement of need
+* methods and activities
+* budget narrative
+* nonprofit or public agency or tribal status
+* wildfire prevention relevance
+  keywords:
+* wildfire
+* prevention
+* fire safety
+* fuel reduction
+* invasive species
+* defensible space
+* restoration
+* stewardship
+* forest health
+* resilience
+  specialNotes:
+* project must be in eligible RMC geography
+* application has concept proposal phase and full application phase
+* matching funds are preferred but not required
+
+Implementation request:
+
+* Put these grant rules in one clean place in my existing app
+* Make them easy to reference later by selected grant id
+* Do not build evaluation logic yet
+* After adding them, tell me where the hardcoded grant data lives
