@@ -187,7 +187,7 @@ export default function Chat() {
               >
                 <div className={`max-w-[90%] md:max-w-[80%] rounded-2xl px-5 py-4 ${
                   msg.role === "user" 
-                    ? "bg-primary text-primary-foreground shadow-md rounded-br-sm" 
+                    ? "bg-blue-600 text-white shadow-md rounded-br-sm" 
                     : "bg-blue-600 text-white shadow-sm rounded-bl-sm"
                 }`}>
                   {msg.pending ? (

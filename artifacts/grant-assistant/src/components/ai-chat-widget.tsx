@@ -316,7 +316,7 @@ export default function AiChatWidget({
             <div
               className={`rounded-xl px-3 py-2.5 text-sm leading-relaxed ${
                 msg.role === "user"
-                  ? "bg-primary/10 ml-6 text-foreground"
+                  ? "bg-blue-600 ml-6 text-white"
                   : "bg-blue-600 mr-6 text-white"
               }`}
             >
