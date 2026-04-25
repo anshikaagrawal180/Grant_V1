@@ -6,8 +6,8 @@ export function Navbar() {
   const [location] = useLocation();
 
   const navItems = [
-    { href: "/", label: "Find Grants", icon: SearchIcon },
-    { href: "/chat", label: "RAG Assistant", icon: MessageSquareIcon },
+    { href: "/", label: "Portal", icon: LandmarkIcon },
+    { href: "/chat", label: "Assistant", icon: MessageSquareIcon },
     { href: "/library", label: "Knowledge Base", icon: BookOpenIcon },
   ];
 
@@ -20,7 +20,7 @@ export function Navbar() {
               <LandmarkIcon className="h-5 w-5" />
             </div>
             <span className="hidden font-bold sm:inline-block">
-              Grant Application Assistant
+              Grant Admission Portal
             </span>
           </Link>
           <nav className="flex items-center space-x-1 text-sm font-medium">

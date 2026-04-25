@@ -4,7 +4,7 @@
 
 pnpm workspace monorepo using TypeScript. Contains two primary artifacts:
 1. **San Jose 311 Document Search** — RAG demo app
-2. **Grant Application Assistant** — Full applicant-facing grants discovery + AI assessment platform
+2. **Grant Admission Portal** — Full applicant-facing grants discovery + application workflow + AI scoring platform
 
 ## Stack
 
@@ -18,44 +18,72 @@ pnpm workspace monorepo using TypeScript. Contains two primary artifacts:
 - **API codegen**: Orval (from OpenAPI spec at `lib/api-spec/openapi.yaml`)
 - **Build**: esbuild (CJS bundle)
 - **AI**: OpenAI via Replit AI Integrations proxy (`AI_INTEGRATIONS_OPENAI_BASE_URL` + `AI_INTEGRATIONS_OPENAI_API_KEY`)
+- **Forms**: react-hook-form + zod resolver
+- **Date utilities**: date-fns
 
 ## Artifacts
 
-### Grant Application Assistant (`artifacts/grant-assistant/`)
-- React + Vite single-page app, served at `/grant-assistant/`
-- Full applicant-facing grants discovery and AI-powered assessment platform
+### Grant Admission Portal (`artifacts/grant-assistant/`)
+- React + Vite SPA, served at `/grant-assistant/`
+- Professional civic-tech grant portal: navy/emerald theme, Inter font
+- Session-based: UUID stored in `localStorage` as `grant-portal-session`, sent as `X-Session-ID` header
 - Pages:
-  - `/` — Grant Search: live search of Grants.gov opportunities (keyword, status filter, pagination)
-  - `/grant/:oppId` — Grant Detail: full opportunity info, dates, funding, eligibility, synopsis
-  - `/assess/:oppId` — AI Fit Assessment: intake form + AI-powered fit report + AI draft writing
-  - `/chat` — RAG Assistant: Q&A over uploaded grant knowledge base
-  - `/library` — Knowledge Base: document management and stats
-- Data source: Grants.gov public REST API (no API key required)
-  - Search: `POST https://apply07.grants.gov/grantsws/rest/opportunities/search/`
-  - Detail: `POST https://apply07.grants.gov/grantsws/rest/opportunity/details` (form-encoded)
-- AI: GPT-5.4 via Replit AI Integrations for fit assessment and draft writing
-- Key frontend files: `artifacts/grant-assistant/src/pages/{search,grant-detail,assess,chat,library}.tsx`
-- Key backend files: `artifacts/api-server/src/routes/grants-gov.ts`, `artifacts/api-server/src/routes/grants.ts`
+  - `/` — Dashboard: "My Applications" card row + live Grants.gov search
+  - `/grant/:oppId` — Grant Detail: opportunity info, funding, timeline, "Start Application" CTA
+  - `/apply/:id` — Application Workspace: 3-tab workflow (Form+Coach | Pre-Score | Submit)
+  - `/chat` — RAG Assistant: Q&A over knowledge base
+  - `/library` — Knowledge Base: document management
+- Application Workspace features:
+  - Tab 1: 8-section form (org info, project, need, goals, methods, eval, budget, certs) with 2s debounced auto-save + AI Coach sidebar
+  - Tab 2: Pre-Score Report Card (grade A-F, clarity/feasibility/alignment per section, strengths/improvements)
+  - Tab 3: Summary & Final Submit (read-only review, locked after submit)
+- Key frontend files:
+  - `src/pages/application-workspace.tsx` — full 3-tab workspace
+  - `src/pages/search.tsx` — dashboard + grant search
+  - `src/pages/grant-detail.tsx` — grant detail + start application
+  - `src/lib/session.ts` — session UUID management + sessionHeaders()
+- Key backend files:
+  - `artifacts/api-server/src/routes/applications.ts` — CRUD, auto-save, score, submit, advise
+  - `artifacts/api-server/src/routes/grants-gov.ts` — Grants.gov proxy
 
 ### San Jose 311 Document Search (`artifacts/sj-311-search/`)
 - React + Vite single-page app, served at `/`
-- Demonstrates RAG (Retrieval-Augmented Generation) in the browser
-- 8 hardcoded 311 reports embedded via OpenAI text-embedding-3-small at page load
-- Cosine similarity retrieval, side-by-side panels comparing AI answers with/without records
+- Demonstrates RAG in the browser
 - Key files: `src/lib/reports.ts`, `src/lib/rag.ts`, `src/pages/Home.tsx`
 
 ### API Server (`artifacts/api-server/`)
 - Express 5 backend serving both apps at `/api/`
-- Routes: `/api/grants-gov/*` (Grants.gov proxy + AI tools), `/api/grants/*` (RAG knowledge base)
+- Routes:
+  - `/api/grants-gov/*` — Grants.gov search, detail, AI assess, AI draft
+  - `/api/grants/*` — RAG knowledge base
+  - `/api/applications/*` — Grant application CRUD + AI scoring
+- Session validation: `X-Session-ID` must be UUID format `/^[0-9a-f-]{36}$/`
 - OpenAI client: `artifacts/api-server/src/lib/openai-client.ts`
 
-## Key Commands
+## Database Schema
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
-- `pnpm --filter @workspace/grant-assistant run dev` — run Grant Assistant app locally
+### `grant_applications` table (`lib/db/src/schema/grant-applications.ts`)
+- `id` (uuid, PK)
+- `sessionId` (varchar 36) — anonymous user session
+- `grantId`, `grantTitle`, `agencyName` — grant reference
+- `formData` (jsonb) — 8-section form fields
+- `applicationStatus` (varchar) — draft | scored | submitted
+- `aiFeedback` (jsonb) — full scoring rubric result
+- `preScore` (integer) — overall score 0-100
+- `createdAt`, `updatedAt`
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## API Client
+
+Generated hooks in `lib/api-client-react/src/generated/api.ts`:
+- `useListApplications`, `useCreateApplication`, `useGetApplication`
+- `useAutoSaveApplication`, `useScoreApplication`, `useSubmitApplication`
+- `useDeleteApplication`, `useAdviseApplication`
+- `useSearchGrantsGov`, `useGetGrantOpportunity`
+- Query key helpers: `getListApplicationsQueryKey`, `getGetApplicationQueryKey`
+
+## AI Scoring Rubric
+
+Scoring produces JSON with:
+- `overallScore` (0-100), `grade` (A-F), `headline` (string)
+- `sections[]` — per-section: name, score, clarity, feasibility, alignment, feedback
+- `strengths[]`, `areasForImprovement[]`, `constructiveFeedback`

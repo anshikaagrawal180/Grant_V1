@@ -14,6 +14,8 @@ tags:
     description: Grant Application Assistant RAG operations
   - name: grants-gov
     description: Live Grants.gov search and AI applicant tools
+  - name: applications
+    description: Persistent grant application portal with AI pre-scoring
 paths:
   /healthz:
     get:
@@ -221,6 +223,222 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  # ──────────────────────────────────────────────────────────
+  # Persistent Grant Application Portal
+  # ──────────────────────────────────────────────────────────
+  /applications:
+    get:
+      operationId: listApplications
+      tags: [applications]
+      summary: List user's applications
+      parameters:
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GrantApplicationRecord"
+    post:
+      operationId: createApplication
+      tags: [applications]
+      summary: Create a new application
+      parameters:
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApplicationRequest"
+      responses:
+        "201":
+          description: Created application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantApplicationRecord"
+        "200":
+          description: Existing application returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantApplicationRecord"
+
+  /applications/{id}:
+    get:
+      operationId: getApplication
+      tags: [applications]
+      summary: Get a single application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Application record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantApplicationRecord"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteApplication
+      tags: [applications]
+      summary: Delete a draft application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+
+  /applications/{id}/form:
+    patch:
+      operationId: autoSaveApplication
+      tags: [applications]
+      summary: Auto-save application form data
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutoSaveRequest"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoSaveResponse"
+
+  /applications/{id}/score:
+    post:
+      operationId: scoreApplication
+      tags: [applications]
+      summary: Run AI pre-scoring on the application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scored application with AI feedback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantApplicationRecord"
+
+  /applications/{id}/submit:
+    post:
+      operationId: submitApplication
+      tags: [applications]
+      summary: Final submission — locks the application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Submitted application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantApplicationRecord"
+
+  /applications/{id}/advise:
+    post:
+      operationId: adviseApplication
+      tags: [applications]
+      summary: Get contextual AI coaching advice for a form section
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Session-ID
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdviseRequest"
+      responses:
+        "200":
+          description: Advice from AI coach
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdviseResponse"
 
 components:
   schemas:
@@ -598,3 +816,115 @@ components:
           items:
             type: string
       required: [section, title, content, wordCount, tips]
+
+    # ─── Application schemas ───────────────────────────────────────────
+    ApplicationFormData:
+      type: object
+      properties:
+        orgName: { type: string }
+        orgType: { type: string }
+        mission: { type: string }
+        orgBackground: { type: string }
+        projectTitle: { type: string }
+        projectSummary: { type: string }
+        targetPopulation: { type: string }
+        geographicFocus: { type: string }
+        needStatement: { type: string }
+        goals: { type: string }
+        methods: { type: string }
+        evaluationPlan: { type: string }
+        budgetOverview: { type: string }
+        fundingNeeded: { type: string }
+        hasIRS501c3: { type: boolean }
+        hasBoardOfDirectors: { type: boolean }
+        hasFinancials: { type: boolean }
+        hasEvalPlan: { type: boolean }
+      additionalProperties: true
+
+    SectionScore:
+      type: object
+      properties:
+        key: { type: string }
+        label: { type: string }
+        score: { type: integer }
+        clarity: { type: integer }
+        feasibility: { type: integer }
+        alignment: { type: integer }
+        feedback: { type: string }
+      required: [key, label, score, clarity, feasibility, alignment, feedback]
+
+    AiFeedback:
+      type: object
+      properties:
+        overallScore: { type: integer }
+        grade: { type: string }
+        headline: { type: string }
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectionScore"
+        strengths:
+          type: array
+          items: { type: string }
+        areasForImprovement:
+          type: array
+          items: { type: string }
+        constructiveFeedback: { type: string }
+      required: [overallScore, grade, headline, sections, strengths, areasForImprovement, constructiveFeedback]
+
+    GrantApplicationRecord:
+      type: object
+      properties:
+        id: { type: string }
+        sessionId: { type: string }
+        grantId: { type: string }
+        grantTitle: { type: string }
+        agencyName: { type: string }
+        formData:
+          $ref: "#/components/schemas/ApplicationFormData"
+        applicationStatus:
+          type: string
+          description: "draft | scored | submitted"
+        aiFeedback:
+          $ref: "#/components/schemas/AiFeedback"
+        preScore: { type: ["integer", "null"] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+      required: [id, sessionId, grantId, grantTitle, agencyName, formData, applicationStatus, createdAt, updatedAt]
+
+    CreateApplicationRequest:
+      type: object
+      properties:
+        grantId: { type: string }
+        grantTitle: { type: string }
+        agencyName: { type: string }
+      required: [grantId, grantTitle]
+
+    AutoSaveRequest:
+      type: object
+      properties:
+        formData:
+          $ref: "#/components/schemas/ApplicationFormData"
+      required: [formData]
+
+    AutoSaveResponse:
+      type: object
+      properties:
+        saved: { type: boolean }
+        updatedAt: { type: string }
+      required: [saved, updatedAt]
+
+    AdviseRequest:
+      type: object
+      properties:
+        section: { type: string }
+        question: { type: string }
+        formData:
+          $ref: "#/components/schemas/ApplicationFormData"
+        grantSynopsis: { type: string }
+
+    AdviseResponse:
+      type: object
+      properties:
+        advice: { type: string }
+      required: [advice]

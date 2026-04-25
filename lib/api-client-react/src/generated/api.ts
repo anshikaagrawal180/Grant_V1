@@ -17,13 +17,20 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AdviseRequest,
+  AdviseResponse,
   AskRequest,
   AskResponse,
   AssessRequest,
+  AutoSaveRequest,
+  AutoSaveResponse,
+  CreateApplicationRequest,
+  DeleteApplication200,
   DraftRequest,
   DraftResponse,
   ErrorResponse,
   FitAssessment,
+  GrantApplicationRecord,
   GrantDocument,
   GrantOpportunityDetail,
   GrantSearchParams,
@@ -862,4 +869,678 @@ export const useDraftGrantSection = <
   TContext
 > => {
   return useMutation(getDraftGrantSectionMutationOptions(options));
+};
+
+/**
+ * @summary List user's applications
+ */
+export const getListApplicationsUrl = () => {
+  return `/api/applications`;
+};
+
+export const listApplications = async (
+  options?: RequestInit,
+): Promise<GrantApplicationRecord[]> => {
+  return customFetch<GrantApplicationRecord[]>(getListApplicationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListApplicationsQueryKey = () => {
+  return [`/api/applications`] as const;
+};
+
+export const getListApplicationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listApplications>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listApplications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListApplicationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listApplications>>
+  > = ({ signal }) => listApplications({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listApplications>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListApplicationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listApplications>>
+>;
+export type ListApplicationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List user's applications
+ */
+
+export function useListApplications<
+  TData = Awaited<ReturnType<typeof listApplications>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listApplications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListApplicationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new application
+ */
+export const getCreateApplicationUrl = () => {
+  return `/api/applications`;
+};
+
+export const createApplication = async (
+  createApplicationRequest: CreateApplicationRequest,
+  options?: RequestInit,
+): Promise<GrantApplicationRecord> => {
+  return customFetch<GrantApplicationRecord>(getCreateApplicationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createApplicationRequest),
+  });
+};
+
+export const getCreateApplicationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createApplication>>,
+    TError,
+    { data: BodyType<CreateApplicationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createApplication>>,
+  TError,
+  { data: BodyType<CreateApplicationRequest> },
+  TContext
+> => {
+  const mutationKey = ["createApplication"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createApplication>>,
+    { data: BodyType<CreateApplicationRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createApplication(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateApplicationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createApplication>>
+>;
+export type CreateApplicationMutationBody = BodyType<CreateApplicationRequest>;
+export type CreateApplicationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new application
+ */
+export const useCreateApplication = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createApplication>>,
+    TError,
+    { data: BodyType<CreateApplicationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createApplication>>,
+  TError,
+  { data: BodyType<CreateApplicationRequest> },
+  TContext
+> => {
+  return useMutation(getCreateApplicationMutationOptions(options));
+};
+
+/**
+ * @summary Get a single application
+ */
+export const getGetApplicationUrl = (id: string) => {
+  return `/api/applications/${id}`;
+};
+
+export const getApplication = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GrantApplicationRecord> => {
+  return customFetch<GrantApplicationRecord>(getGetApplicationUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetApplicationQueryKey = (id: string) => {
+  return [`/api/applications/${id}`] as const;
+};
+
+export const getGetApplicationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getApplication>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getApplication>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetApplicationQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getApplication>>> = ({
+    signal,
+  }) => getApplication(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getApplication>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetApplicationQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getApplication>>
+>;
+export type GetApplicationQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a single application
+ */
+
+export function useGetApplication<
+  TData = Awaited<ReturnType<typeof getApplication>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getApplication>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetApplicationQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Delete a draft application
+ */
+export const getDeleteApplicationUrl = (id: string) => {
+  return `/api/applications/${id}`;
+};
+
+export const deleteApplication = async (
+  id: string,
+  options?: RequestInit,
+): Promise<DeleteApplication200> => {
+  return customFetch<DeleteApplication200>(getDeleteApplicationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteApplicationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApplication>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteApplication>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteApplication"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteApplication>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteApplication(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteApplicationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteApplication>>
+>;
+
+export type DeleteApplicationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a draft application
+ */
+export const useDeleteApplication = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApplication>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteApplication>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteApplicationMutationOptions(options));
+};
+
+/**
+ * @summary Auto-save application form data
+ */
+export const getAutoSaveApplicationUrl = (id: string) => {
+  return `/api/applications/${id}/form`;
+};
+
+export const autoSaveApplication = async (
+  id: string,
+  autoSaveRequest: AutoSaveRequest,
+  options?: RequestInit,
+): Promise<AutoSaveResponse> => {
+  return customFetch<AutoSaveResponse>(getAutoSaveApplicationUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(autoSaveRequest),
+  });
+};
+
+export const getAutoSaveApplicationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof autoSaveApplication>>,
+    TError,
+    { id: string; data: BodyType<AutoSaveRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof autoSaveApplication>>,
+  TError,
+  { id: string; data: BodyType<AutoSaveRequest> },
+  TContext
+> => {
+  const mutationKey = ["autoSaveApplication"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof autoSaveApplication>>,
+    { id: string; data: BodyType<AutoSaveRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return autoSaveApplication(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AutoSaveApplicationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof autoSaveApplication>>
+>;
+export type AutoSaveApplicationMutationBody = BodyType<AutoSaveRequest>;
+export type AutoSaveApplicationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Auto-save application form data
+ */
+export const useAutoSaveApplication = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof autoSaveApplication>>,
+    TError,
+    { id: string; data: BodyType<AutoSaveRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof autoSaveApplication>>,
+  TError,
+  { id: string; data: BodyType<AutoSaveRequest> },
+  TContext
+> => {
+  return useMutation(getAutoSaveApplicationMutationOptions(options));
+};
+
+/**
+ * @summary Run AI pre-scoring on the application
+ */
+export const getScoreApplicationUrl = (id: string) => {
+  return `/api/applications/${id}/score`;
+};
+
+export const scoreApplication = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GrantApplicationRecord> => {
+  return customFetch<GrantApplicationRecord>(getScoreApplicationUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getScoreApplicationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scoreApplication>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof scoreApplication>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["scoreApplication"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof scoreApplication>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return scoreApplication(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScoreApplicationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scoreApplication>>
+>;
+
+export type ScoreApplicationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Run AI pre-scoring on the application
+ */
+export const useScoreApplication = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scoreApplication>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof scoreApplication>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getScoreApplicationMutationOptions(options));
+};
+
+/**
+ * @summary Final submission — locks the application
+ */
+export const getSubmitApplicationUrl = (id: string) => {
+  return `/api/applications/${id}/submit`;
+};
+
+export const submitApplication = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GrantApplicationRecord> => {
+  return customFetch<GrantApplicationRecord>(getSubmitApplicationUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSubmitApplicationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitApplication>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitApplication>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["submitApplication"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitApplication>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return submitApplication(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitApplicationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitApplication>>
+>;
+
+export type SubmitApplicationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Final submission — locks the application
+ */
+export const useSubmitApplication = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitApplication>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitApplication>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getSubmitApplicationMutationOptions(options));
+};
+
+/**
+ * @summary Get contextual AI coaching advice for a form section
+ */
+export const getAdviseApplicationUrl = (id: string) => {
+  return `/api/applications/${id}/advise`;
+};
+
+export const adviseApplication = async (
+  id: string,
+  adviseRequest: AdviseRequest,
+  options?: RequestInit,
+): Promise<AdviseResponse> => {
+  return customFetch<AdviseResponse>(getAdviseApplicationUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adviseRequest),
+  });
+};
+
+export const getAdviseApplicationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adviseApplication>>,
+    TError,
+    { id: string; data: BodyType<AdviseRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adviseApplication>>,
+  TError,
+  { id: string; data: BodyType<AdviseRequest> },
+  TContext
+> => {
+  const mutationKey = ["adviseApplication"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adviseApplication>>,
+    { id: string; data: BodyType<AdviseRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adviseApplication(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdviseApplicationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adviseApplication>>
+>;
+export type AdviseApplicationMutationBody = BodyType<AdviseRequest>;
+export type AdviseApplicationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Get contextual AI coaching advice for a form section
+ */
+export const useAdviseApplication = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adviseApplication>>,
+    TError,
+    { id: string; data: BodyType<AdviseRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adviseApplication>>,
+  TError,
+  { id: string; data: BodyType<AdviseRequest> },
+  TContext
+> => {
+  return useMutation(getAdviseApplicationMutationOptions(options));
 };

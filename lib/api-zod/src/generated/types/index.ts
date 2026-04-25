@@ -6,16 +6,25 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./adviseRequest";
+export * from "./adviseResponse";
+export * from "./aiFeedback";
 export * from "./applicantProfile";
+export * from "./applicationFormData";
 export * from "./askRequest";
 export * from "./askResponse";
 export * from "./assessRequest";
+export * from "./autoSaveRequest";
+export * from "./autoSaveResponse";
+export * from "./createApplicationRequest";
+export * from "./deleteApplication200";
 export * from "./draftRequest";
 export * from "./draftResponse";
 export * from "./errorResponse";
 export * from "./fitAssessment";
 export * from "./fitDimension";
 export * from "./fitWarning";
+export * from "./grantApplicationRecord";
 export * from "./grantDocument";
 export * from "./grantOpportunityDetail";
 export * from "./grantOpportunityDetailCfdasItem";
@@ -29,5 +38,6 @@ export * from "./grantSearchResult";
 export * from "./grantStats";
 export * from "./grantStatusOption";
 export * from "./healthStatus";
+export * from "./sectionScore";
 export * from "./sourceChunk";
 export * from "./uploadRequest";

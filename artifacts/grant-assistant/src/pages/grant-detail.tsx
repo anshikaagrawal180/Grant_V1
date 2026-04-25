@@ -1,5 +1,13 @@
-import { useParams, Link } from "wouter";
-import { useGetGrantOpportunity, getGetGrantOpportunityQueryKey } from "@workspace/api-client-react";
+import { useParams, Link, useLocation } from "wouter";
+import { 
+  useGetGrantOpportunity, 
+  getGetGrantOpportunityQueryKey,
+  useListApplications,
+  getListApplicationsQueryKey,
+  useCreateApplication
+} from "@workspace/api-client-react";
+import { sessionHeaders } from "@/lib/session";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,6 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function GrantDetailPage() {
   const params = useParams();
   const oppId = params.oppId || "";
+  const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useGetGrantOpportunity(oppId, {
     query: {
@@ -18,6 +28,13 @@ export default function GrantDetailPage() {
       enabled: !!oppId
     }
   });
+
+  const { data: applications = [] } = useListApplications({
+    query: { queryKey: getListApplicationsQueryKey() },
+    request: { headers: sessionHeaders() }
+  });
+
+  const createApplication = useCreateApplication({ request: { headers: sessionHeaders() } });
 
   if (isLoading) {
     return (
@@ -62,6 +79,27 @@ export default function GrantDetailPage() {
   };
 
   const synopsis = data.synopsis || {};
+
+  const existingApp = applications.find(app => app.grantId === data.id);
+
+  const handleStartApplication = () => {
+    if (existingApp) {
+      navigate('/apply/' + existingApp.id);
+    } else {
+      createApplication.mutate({
+        data: {
+          grantId: data.id,
+          grantTitle: data.opportunityTitle,
+          agencyName: synopsis.agencyName || data.owningAgencyCode || ''
+        }
+      }, {
+        onSuccess: (app) => {
+          queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+          navigate('/apply/' + app.id);
+        }
+      });
+    }
+  };
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-5xl animate-in fade-in duration-500 pb-24">
@@ -141,12 +179,21 @@ export default function GrantDetailPage() {
             <CardContent className="p-6 flex flex-col items-center justify-center h-full text-center relative z-10">
               <TargetIcon className="h-8 w-8 mb-3 opacity-90" />
               <h3 className="font-bold text-lg mb-1">Ready to apply?</h3>
-              <p className="text-sm opacity-90 mb-4">Let AI evaluate your fit and draft responses.</p>
-              <Link href={`/assess/${oppId}`} className="w-full">
-                <Button variant="secondary" className="w-full font-bold shadow-sm group-hover:shadow-md transition-all">
-                  Assess My Fit <ArrowRightIcon className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
+              <p className="text-sm opacity-90 mb-4">Create your workspace and let AI guide you.</p>
+              <Button 
+                variant="secondary" 
+                className="w-full font-bold shadow-sm group-hover:shadow-md transition-all"
+                onClick={handleStartApplication}
+                disabled={createApplication.isPending}
+              >
+                {createApplication.isPending ? (
+                  "Setting up workspace..."
+                ) : existingApp ? (
+                  <>Continue Application <ArrowRightIcon className="ml-2 h-4 w-4" /></>
+                ) : (
+                  <>Start Application <ArrowRightIcon className="ml-2 h-4 w-4" /></>
+                )}
+              </Button>
             </CardContent>
           </Card>
         </div>

@@ -210,3 +210,91 @@ export interface DraftResponse {
   wordCount: number;
   tips: string[];
 }
+
+export interface ApplicationFormData {
+  orgName?: string;
+  orgType?: string;
+  mission?: string;
+  orgBackground?: string;
+  projectTitle?: string;
+  projectSummary?: string;
+  targetPopulation?: string;
+  geographicFocus?: string;
+  needStatement?: string;
+  goals?: string;
+  methods?: string;
+  evaluationPlan?: string;
+  budgetOverview?: string;
+  fundingNeeded?: string;
+  hasIRS501c3?: boolean;
+  hasBoardOfDirectors?: boolean;
+  hasFinancials?: boolean;
+  hasEvalPlan?: boolean;
+  [key: string]: unknown;
+}
+
+export interface SectionScore {
+  key: string;
+  label: string;
+  score: number;
+  clarity: number;
+  feasibility: number;
+  alignment: number;
+  feedback: string;
+}
+
+export interface AiFeedback {
+  overallScore: number;
+  grade: string;
+  headline: string;
+  sections: SectionScore[];
+  strengths: string[];
+  areasForImprovement: string[];
+  constructiveFeedback: string;
+}
+
+export interface GrantApplicationRecord {
+  id: string;
+  sessionId: string;
+  grantId: string;
+  grantTitle: string;
+  agencyName: string;
+  formData: ApplicationFormData;
+  /** draft | scored | submitted */
+  applicationStatus: string;
+  aiFeedback?: AiFeedback;
+  /** @nullable */
+  preScore?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateApplicationRequest {
+  grantId: string;
+  grantTitle: string;
+  agencyName?: string;
+}
+
+export interface AutoSaveRequest {
+  formData: ApplicationFormData;
+}
+
+export interface AutoSaveResponse {
+  saved: boolean;
+  updatedAt: string;
+}
+
+export interface AdviseRequest {
+  section?: string;
+  question?: string;
+  formData?: ApplicationFormData;
+  grantSynopsis?: string;
+}
+
+export interface AdviseResponse {
+  advice: string;
+}
+
+export type DeleteApplication200 = {
+  deleted?: boolean;
+};

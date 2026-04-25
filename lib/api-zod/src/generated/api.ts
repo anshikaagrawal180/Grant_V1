@@ -346,3 +346,419 @@ export const DraftGrantSectionResponse = zod.object({
   wordCount: zod.number(),
   tips: zod.array(zod.string()),
 });
+
+/**
+ * @summary List user's applications
+ */
+export const ListApplicationsHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const ListApplicationsResponseItem = zod.object({
+  id: zod.string(),
+  sessionId: zod.string(),
+  grantId: zod.string(),
+  grantTitle: zod.string(),
+  agencyName: zod.string(),
+  formData: zod.object({
+    orgName: zod.string().optional(),
+    orgType: zod.string().optional(),
+    mission: zod.string().optional(),
+    orgBackground: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string().optional(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    needStatement: zod.string().optional(),
+    goals: zod.string().optional(),
+    methods: zod.string().optional(),
+    evaluationPlan: zod.string().optional(),
+    budgetOverview: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+  }),
+  applicationStatus: zod.string().describe("draft | scored | submitted"),
+  aiFeedback: zod
+    .object({
+      overallScore: zod.number(),
+      grade: zod.string(),
+      headline: zod.string(),
+      sections: zod.array(
+        zod.object({
+          key: zod.string(),
+          label: zod.string(),
+          score: zod.number(),
+          clarity: zod.number(),
+          feasibility: zod.number(),
+          alignment: zod.number(),
+          feedback: zod.string(),
+        }),
+      ),
+      strengths: zod.array(zod.string()),
+      areasForImprovement: zod.array(zod.string()),
+      constructiveFeedback: zod.string(),
+    })
+    .optional(),
+  preScore: zod.number().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+export const ListApplicationsResponse = zod.array(ListApplicationsResponseItem);
+
+/**
+ * @summary Create a new application
+ */
+export const CreateApplicationHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const CreateApplicationBody = zod.object({
+  grantId: zod.string(),
+  grantTitle: zod.string(),
+  agencyName: zod.string().optional(),
+});
+
+export const CreateApplicationResponse = zod.object({
+  id: zod.string(),
+  sessionId: zod.string(),
+  grantId: zod.string(),
+  grantTitle: zod.string(),
+  agencyName: zod.string(),
+  formData: zod.object({
+    orgName: zod.string().optional(),
+    orgType: zod.string().optional(),
+    mission: zod.string().optional(),
+    orgBackground: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string().optional(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    needStatement: zod.string().optional(),
+    goals: zod.string().optional(),
+    methods: zod.string().optional(),
+    evaluationPlan: zod.string().optional(),
+    budgetOverview: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+  }),
+  applicationStatus: zod.string().describe("draft | scored | submitted"),
+  aiFeedback: zod
+    .object({
+      overallScore: zod.number(),
+      grade: zod.string(),
+      headline: zod.string(),
+      sections: zod.array(
+        zod.object({
+          key: zod.string(),
+          label: zod.string(),
+          score: zod.number(),
+          clarity: zod.number(),
+          feasibility: zod.number(),
+          alignment: zod.number(),
+          feedback: zod.string(),
+        }),
+      ),
+      strengths: zod.array(zod.string()),
+      areasForImprovement: zod.array(zod.string()),
+      constructiveFeedback: zod.string(),
+    })
+    .optional(),
+  preScore: zod.number().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Get a single application
+ */
+export const GetApplicationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetApplicationHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const GetApplicationResponse = zod.object({
+  id: zod.string(),
+  sessionId: zod.string(),
+  grantId: zod.string(),
+  grantTitle: zod.string(),
+  agencyName: zod.string(),
+  formData: zod.object({
+    orgName: zod.string().optional(),
+    orgType: zod.string().optional(),
+    mission: zod.string().optional(),
+    orgBackground: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string().optional(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    needStatement: zod.string().optional(),
+    goals: zod.string().optional(),
+    methods: zod.string().optional(),
+    evaluationPlan: zod.string().optional(),
+    budgetOverview: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+  }),
+  applicationStatus: zod.string().describe("draft | scored | submitted"),
+  aiFeedback: zod
+    .object({
+      overallScore: zod.number(),
+      grade: zod.string(),
+      headline: zod.string(),
+      sections: zod.array(
+        zod.object({
+          key: zod.string(),
+          label: zod.string(),
+          score: zod.number(),
+          clarity: zod.number(),
+          feasibility: zod.number(),
+          alignment: zod.number(),
+          feedback: zod.string(),
+        }),
+      ),
+      strengths: zod.array(zod.string()),
+      areasForImprovement: zod.array(zod.string()),
+      constructiveFeedback: zod.string(),
+    })
+    .optional(),
+  preScore: zod.number().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Delete a draft application
+ */
+export const DeleteApplicationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteApplicationHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const DeleteApplicationResponse = zod.object({
+  deleted: zod.boolean().optional(),
+});
+
+/**
+ * @summary Auto-save application form data
+ */
+export const AutoSaveApplicationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AutoSaveApplicationHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const AutoSaveApplicationBody = zod.object({
+  formData: zod.object({
+    orgName: zod.string().optional(),
+    orgType: zod.string().optional(),
+    mission: zod.string().optional(),
+    orgBackground: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string().optional(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    needStatement: zod.string().optional(),
+    goals: zod.string().optional(),
+    methods: zod.string().optional(),
+    evaluationPlan: zod.string().optional(),
+    budgetOverview: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+  }),
+});
+
+export const AutoSaveApplicationResponse = zod.object({
+  saved: zod.boolean(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Run AI pre-scoring on the application
+ */
+export const ScoreApplicationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ScoreApplicationHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const ScoreApplicationResponse = zod.object({
+  id: zod.string(),
+  sessionId: zod.string(),
+  grantId: zod.string(),
+  grantTitle: zod.string(),
+  agencyName: zod.string(),
+  formData: zod.object({
+    orgName: zod.string().optional(),
+    orgType: zod.string().optional(),
+    mission: zod.string().optional(),
+    orgBackground: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string().optional(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    needStatement: zod.string().optional(),
+    goals: zod.string().optional(),
+    methods: zod.string().optional(),
+    evaluationPlan: zod.string().optional(),
+    budgetOverview: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+  }),
+  applicationStatus: zod.string().describe("draft | scored | submitted"),
+  aiFeedback: zod
+    .object({
+      overallScore: zod.number(),
+      grade: zod.string(),
+      headline: zod.string(),
+      sections: zod.array(
+        zod.object({
+          key: zod.string(),
+          label: zod.string(),
+          score: zod.number(),
+          clarity: zod.number(),
+          feasibility: zod.number(),
+          alignment: zod.number(),
+          feedback: zod.string(),
+        }),
+      ),
+      strengths: zod.array(zod.string()),
+      areasForImprovement: zod.array(zod.string()),
+      constructiveFeedback: zod.string(),
+    })
+    .optional(),
+  preScore: zod.number().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Final submission — locks the application
+ */
+export const SubmitApplicationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const SubmitApplicationHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const SubmitApplicationResponse = zod.object({
+  id: zod.string(),
+  sessionId: zod.string(),
+  grantId: zod.string(),
+  grantTitle: zod.string(),
+  agencyName: zod.string(),
+  formData: zod.object({
+    orgName: zod.string().optional(),
+    orgType: zod.string().optional(),
+    mission: zod.string().optional(),
+    orgBackground: zod.string().optional(),
+    projectTitle: zod.string().optional(),
+    projectSummary: zod.string().optional(),
+    targetPopulation: zod.string().optional(),
+    geographicFocus: zod.string().optional(),
+    needStatement: zod.string().optional(),
+    goals: zod.string().optional(),
+    methods: zod.string().optional(),
+    evaluationPlan: zod.string().optional(),
+    budgetOverview: zod.string().optional(),
+    fundingNeeded: zod.string().optional(),
+    hasIRS501c3: zod.boolean().optional(),
+    hasBoardOfDirectors: zod.boolean().optional(),
+    hasFinancials: zod.boolean().optional(),
+    hasEvalPlan: zod.boolean().optional(),
+  }),
+  applicationStatus: zod.string().describe("draft | scored | submitted"),
+  aiFeedback: zod
+    .object({
+      overallScore: zod.number(),
+      grade: zod.string(),
+      headline: zod.string(),
+      sections: zod.array(
+        zod.object({
+          key: zod.string(),
+          label: zod.string(),
+          score: zod.number(),
+          clarity: zod.number(),
+          feasibility: zod.number(),
+          alignment: zod.number(),
+          feedback: zod.string(),
+        }),
+      ),
+      strengths: zod.array(zod.string()),
+      areasForImprovement: zod.array(zod.string()),
+      constructiveFeedback: zod.string(),
+    })
+    .optional(),
+  preScore: zod.number().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Get contextual AI coaching advice for a form section
+ */
+export const AdviseApplicationParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdviseApplicationHeader = zod.object({
+  "X-Session-ID": zod.string(),
+});
+
+export const AdviseApplicationBody = zod.object({
+  section: zod.string().optional(),
+  question: zod.string().optional(),
+  formData: zod
+    .object({
+      orgName: zod.string().optional(),
+      orgType: zod.string().optional(),
+      mission: zod.string().optional(),
+      orgBackground: zod.string().optional(),
+      projectTitle: zod.string().optional(),
+      projectSummary: zod.string().optional(),
+      targetPopulation: zod.string().optional(),
+      geographicFocus: zod.string().optional(),
+      needStatement: zod.string().optional(),
+      goals: zod.string().optional(),
+      methods: zod.string().optional(),
+      evaluationPlan: zod.string().optional(),
+      budgetOverview: zod.string().optional(),
+      fundingNeeded: zod.string().optional(),
+      hasIRS501c3: zod.boolean().optional(),
+      hasBoardOfDirectors: zod.boolean().optional(),
+      hasFinancials: zod.boolean().optional(),
+      hasEvalPlan: zod.boolean().optional(),
+    })
+    .optional(),
+  grantSynopsis: zod.string().optional(),
+});
+
+export const AdviseApplicationResponse = zod.object({
+  advice: zod.string(),
+});

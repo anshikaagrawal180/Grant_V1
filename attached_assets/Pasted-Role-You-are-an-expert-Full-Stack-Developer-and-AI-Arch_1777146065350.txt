@@ -1,0 +1,56 @@
+Role: You are an expert Full-Stack Developer and AI Architect.
+Project: Build a "Grant Admission Portal" with persistent state management and a Qualitative AI Scoring Engine.
+
+1. Persistent State Management
+
+Database: Use Replit’s PostgreSQL to store user progress.
+
+Schema: * users: Basic session/auth info.
+
+grant_applications: Stores grant_id, form_data (JSONB), application_status, and ai_feedback (JSONB).
+
+Auto-Save: Implement a debounced auto-save feature so that any changes in the form are instantly synced to the database. The "Edit" button must always pull the most recent state from the DB.
+
+2. The RAG Guidance & Form Logic
+
+RAG Engine: Use LangChain with OpenAI or Anthropic. Load grant guidelines (PDFs/Text) into a vector store.
+
+Contextual Agent: In the sidebar, the agent should have access to the entire current form state to provide specific advice (e.g., "Your 'Project Goals' section seems a bit short compared to the grant requirements").
+
+3. Qualitative Pre-Scoring Engine (The "Grader")
+
+When the user clicks "Submit for Pre-Scoring," trigger a backend function that:
+
+Retrieves the Rubric: Uses RAG to find the specific "Evaluation Criteria" from the grant documentation.
+
+Qualitative Analysis: Passes the user's answers to an LLM with the following system instructions:
+
+“Act as a Grant Reviewer. Rate the following answers on a scale of 0-100 based on: Clarity, Feasibility, and Alignment with the grant's mission.”
+
+Scoring Output: Return a JSON object containing:
+
+Overall Score: (0-100%).
+
+Section Breakdown: Scores for individual answers.
+
+Constructive Feedback: Specific sentences on how to improve the writing quality to get a higher score.
+
+UI Display: Show a "Pre-Scoring Report Card" with a progress bar and bullet points of "Strengths" and "Areas for Improvement."
+
+4. Workflow Navigation
+
+Summary Page: A clean dashboard showing all answers.
+
+Logic Gate: If the user clicks "Edit" after scoring, the AI feedback should be visible alongside the form fields to guide their revisions.
+
+Final Submission: Once satisfied, the user "Final Submits," which marks the DB entry as locked.
+
+5. Tech Stack
+
+Backend: Python (FastAPI).
+
+Frontend: React with Tailwind CSS.
+
+LLM Integration: OpenAI GPT-4o (or similar) for high-quality qualitative grading.
+
+Storage: SQLAlchemy for Postgres interactions.
