@@ -1,8 +1,12 @@
 import * as pdfjsLib from "pdfjs-dist";
-import pdfjsWorkerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
 import mammoth from "mammoth";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
+// Configure the PDF.js worker — use import.meta.url so Vite resolves it
+// relative to the deployed base path automatically.
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/build/pdf.worker.mjs",
+  import.meta.url
+).href;
 
 export interface ParsedApplicationData {
   orgName?: string;
