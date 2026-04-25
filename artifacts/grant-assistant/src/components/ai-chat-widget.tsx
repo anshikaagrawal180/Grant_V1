@@ -8,6 +8,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+declare global {
+  interface Window {
+    SpeechRecognition: any;
+    webkitSpeechRecognition: any;
+  }
+}
+
+type SpeechRecognition = any;
+type SpeechRecognitionEvent = any;
+
 interface Source {
   documentId: string;
   documentTitle: string;
@@ -169,7 +179,7 @@ export default function AiChatWidget({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const adviseApp = useAdviseApplication({
@@ -222,8 +232,8 @@ export default function AiChatWidget({
 
   const toggleVoice = () => {
     const SpeechRecognitionImpl =
-      (window as any).SpeechRecognition ||
-      (window as any).webkitSpeechRecognition;
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
 
     if (!SpeechRecognitionImpl) {
       alert("Voice input is not supported in this browser. Please use Chrome or Edge.");
@@ -236,12 +246,12 @@ export default function AiChatWidget({
       return;
     }
 
-    const recognition: any = new SpeechRecognitionImpl();
+    const recognition: SpeechRecognition = new SpeechRecognitionImpl();
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.lang = "en-US";
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechRecognitionEvent) => {
       const transcript = event.results[0][0].transcript;
       setInput((prev) => (prev ? prev + " " + transcript : transcript));
       setIsListening(false);
