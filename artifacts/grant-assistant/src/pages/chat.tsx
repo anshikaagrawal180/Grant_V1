@@ -16,7 +16,7 @@ import {
   AccordionContent 
 } from "@/components/ui/accordion";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { SendIcon, BookOpenIcon, SparklesIcon, FileTextIcon } from "lucide-react";
+import { SendIcon, BookOpenIcon, SparklesIcon, FileTextIcon, MicIcon, MicOffIcon, SquareIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type Message = {
@@ -30,7 +30,10 @@ type Message = {
 export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
 
   const { data: suggestedQuestions = [] } = useGetSuggestedQuestions({
@@ -94,6 +97,49 @@ export default function Chat() {
       e.preventDefault();
       handleSubmit(input);
     }
+  };
+
+  const toggleVoice = () => {
+    const SpeechRecognitionImpl =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognitionImpl) {
+      toast({
+        title: "Voice not supported",
+        description: "Please use Chrome or Edge for voice input.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const recognition: any = new SpeechRecognitionImpl();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = "en-US";
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setInput((prev) => (prev ? prev + " " + transcript : transcript));
+      setIsListening(false);
+      textareaRef.current?.focus();
+    };
+
+    recognition.onerror = () => {
+      setIsListening(false);
+      toast({ title: "Voice error", description: "Could not capture audio. Try again.", variant: "destructive" });
+    };
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsListening(true);
   };
 
   return (
@@ -193,28 +239,56 @@ export default function Chat() {
 
       {/* Input Area */}
       <div className="p-4 border-t bg-card shadow-[0_-10px_40px_rgba(0,0,0,0.05)] z-10 sticky bottom-0">
+        {isListening && (
+          <div className="max-w-3xl mx-auto mb-2 flex items-center gap-2 text-sm text-red-500 font-medium animate-pulse">
+            <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+            Listening… speak your question
+            <button
+              type="button"
+              onClick={toggleVoice}
+              className="ml-auto text-xs underline text-muted-foreground hover:text-foreground"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
         <form 
           onSubmit={(e) => { e.preventDefault(); handleSubmit(input); }}
           className="relative max-w-3xl mx-auto flex items-end gap-2"
         >
           <Textarea
+            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about eligibility, deadlines, requirements..."
-            className="min-h-[56px] max-h-[200px] resize-none pr-14 py-4 rounded-2xl bg-background border-input shadow-sm focus-visible:ring-primary/50 text-base"
+            placeholder={isListening ? "Listening — speak your question…" : "Ask about eligibility, deadlines, requirements..."}
+            className={`min-h-[56px] max-h-[200px] resize-none pr-24 py-4 rounded-2xl bg-background border-input shadow-sm focus-visible:ring-primary/50 text-base transition-all ${isListening ? "ring-2 ring-red-400 border-red-300" : ""}`}
             disabled={askMutation.isPending}
             rows={1}
           />
-          <Button 
-            type="submit" 
-            size="icon" 
-            disabled={!input.trim() || askMutation.isPending}
-            className="absolute right-2 bottom-2 h-10 w-10 rounded-xl transition-transform active:scale-95"
-          >
-            <SendIcon className="w-4 h-4" />
-            <span className="sr-only">Send message</span>
-          </Button>
+          <div className="absolute right-2 bottom-2 flex items-center gap-1">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={toggleVoice}
+              disabled={askMutation.isPending}
+              title={isListening ? "Stop listening" : "Ask by voice"}
+              className={`h-10 w-10 rounded-xl transition-all ${isListening ? "text-red-500 hover:text-red-600 hover:bg-red-50" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              {isListening ? <SquareIcon className="w-4 h-4 fill-current" /> : <MicIcon className="w-4 h-4" />}
+              <span className="sr-only">{isListening ? "Stop listening" : "Voice input"}</span>
+            </Button>
+            <Button 
+              type="submit" 
+              size="icon" 
+              disabled={!input.trim() || askMutation.isPending}
+              className="h-10 w-10 rounded-xl transition-transform active:scale-95"
+            >
+              <SendIcon className="w-4 h-4" />
+              <span className="sr-only">Send message</span>
+            </Button>
+          </div>
         </form>
         <p className="text-center text-[10px] text-muted-foreground mt-3">
           Grant Assistant can make mistakes. Verify important details.
