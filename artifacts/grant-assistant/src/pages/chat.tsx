@@ -27,6 +27,17 @@ type Message = {
   pending?: boolean;
 };
 
+const FALLBACK_QUESTIONS = [
+  "What types of organizations are eligible to apply?",
+  "How do I find grants that match my project?",
+  "What documents do I need to submit with my application?",
+  "How long does the grant review process typically take?",
+  "Can I apply for multiple grants at the same time?",
+  "What is a DUNS number and how do I get one?",
+  "What costs are typically unallowable on a federal grant?",
+  "How do I write a strong statement of need?",
+];
+
 export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -163,22 +174,20 @@ export default function Chat() {
               I'm an expert on grant applications, eligibility, and paperwork. Ask me anything, and I'll cite my sources.
             </p>
             
-            {suggestedQuestions.length > 0 && (
-              <div className="w-full max-w-2xl space-y-3">
-                <p className="text-sm font-medium text-muted-foreground ml-1">Suggested questions</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {suggestedQuestions.map((q, i) => (
-                    <button
-                      key={i}
-                      onClick={() => handleSubmit(q)}
-                      className="text-left p-3 rounded-xl border bg-card hover:bg-accent hover:border-accent-foreground/20 transition-all text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5"
-                    >
-                      {q}
-                    </button>
-                  ))}
-                </div>
+            <div className="w-full max-w-2xl space-y-3">
+              <p className="text-sm font-medium text-muted-foreground ml-1">Suggested questions</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {(suggestedQuestions.length > 0 ? suggestedQuestions : FALLBACK_QUESTIONS).map((q, i) => (
+                  <button
+                    key={i}
+                    onClick={() => handleSubmit(q)}
+                    className="text-left p-3 rounded-xl border bg-card hover:bg-accent hover:border-accent-foreground/20 transition-all text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5"
+                  >
+                    {q}
+                  </button>
+                ))}
               </div>
-            )}
+            </div>
           </div>
         ) : (
           <div className="space-y-6 pb-4">
