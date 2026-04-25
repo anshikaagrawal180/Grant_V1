@@ -7,6 +7,7 @@ import { Navbar } from "@/components/navbar";
 import SearchPage from "@/pages/search";
 import GrantDetailPage from "@/pages/grant-detail";
 import ApplicationWorkspacePage from "@/pages/application-workspace";
+import AssessPage from "@/pages/assess";
 import Chat from "@/pages/chat";
 import Library from "@/pages/library";
 import NotFound from "@/pages/not-found";
@@ -21,6 +22,7 @@ function Router() {
         <Switch>
           <Route path="/" component={SearchPage} />
           <Route path="/grant/:oppId" component={GrantDetailPage} />
+          <Route path="/assess/:oppId" component={AssessPage} />
           <Route path="/apply/:id" component={ApplicationWorkspacePage} />
           <Route path="/chat" component={Chat} />
           <Route path="/library" component={Library} />

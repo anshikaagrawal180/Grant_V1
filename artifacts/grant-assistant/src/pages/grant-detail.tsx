@@ -12,15 +12,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeftIcon, BuildingIcon, CalendarIcon, BanknoteIcon, ArrowRightIcon, TargetIcon, LayersIcon, InfoIcon, FileTextIcon } from "lucide-react";
+import { ArrowLeftIcon, BuildingIcon, CalendarIcon, BanknoteIcon, ArrowRightIcon, TargetIcon, LayersIcon, InfoIcon, FileTextIcon, SparklesIcon } from "lucide-react";
 import DOMPurify from "dompurify";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
 
 export default function GrantDetailPage() {
   const params = useParams();
   const oppId = params.oppId || "";
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data, isLoading, error } = useGetGrantOpportunity(oppId, {
     query: {
@@ -29,7 +31,7 @@ export default function GrantDetailPage() {
     }
   });
 
-  const { data: applications = [] } = useListApplications({
+  const { data: applications = [], isError: appsError } = useListApplications({
     query: { queryKey: getListApplicationsQueryKey() },
     request: { headers: sessionHeaders() }
   });
@@ -83,7 +85,7 @@ export default function GrantDetailPage() {
   const existingApp = applications.find(app => app.grantId === data.id);
 
   const handleStartApplication = () => {
-    if (existingApp) {
+    if (existingApp && !appsError) {
       navigate('/apply/' + existingApp.id);
     } else {
       createApplication.mutate({
@@ -96,6 +98,9 @@ export default function GrantDetailPage() {
         onSuccess: (app) => {
           queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
           navigate('/apply/' + app.id);
+        },
+        onError: (err: Error) => {
+          toast({ title: "Could not start application", description: err.message, variant: "destructive" });
         }
       });
     }
@@ -176,24 +181,35 @@ export default function GrantDetailPage() {
 
           <Card className="bg-primary text-primary-foreground shadow-md border-transparent overflow-hidden relative group">
             <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-50"></div>
-            <CardContent className="p-6 flex flex-col items-center justify-center h-full text-center relative z-10">
-              <TargetIcon className="h-8 w-8 mb-3 opacity-90" />
-              <h3 className="font-bold text-lg mb-1">Ready to apply?</h3>
-              <p className="text-sm opacity-90 mb-4">Create your workspace and let AI guide you.</p>
-              <Button 
-                variant="secondary" 
-                className="w-full font-bold shadow-sm group-hover:shadow-md transition-all"
-                onClick={handleStartApplication}
-                disabled={createApplication.isPending}
-              >
-                {createApplication.isPending ? (
-                  "Setting up workspace..."
-                ) : existingApp ? (
-                  <>Continue Application <ArrowRightIcon className="ml-2 h-4 w-4" /></>
-                ) : (
-                  <>Start Application <ArrowRightIcon className="ml-2 h-4 w-4" /></>
-                )}
-              </Button>
+            <CardContent className="p-6 flex flex-col items-center justify-center h-full text-center relative z-10 gap-3">
+              <SparklesIcon className="h-8 w-8 mb-1 opacity-90" />
+              <h3 className="font-bold text-lg mb-1">Check your fit first</h3>
+              <p className="text-sm opacity-90">Fill out a quick profile and get an AI-powered match analysis before committing to the full application.</p>
+              <Link href={`/assess/${data.id}`} className="w-full">
+                <Button 
+                  variant="secondary" 
+                  className="w-full font-bold shadow-sm group-hover:shadow-md transition-all"
+                >
+                  <SparklesIcon className="mr-2 h-4 w-4" /> Assess My Fit
+                </Button>
+              </Link>
+              <div className="w-full border-t border-white/20 pt-3">
+                <Button 
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-primary-foreground/80 hover:text-primary-foreground hover:bg-white/10 font-medium"
+                  onClick={handleStartApplication}
+                  disabled={createApplication.isPending}
+                >
+                  {createApplication.isPending ? (
+                    "Setting up workspace..."
+                  ) : existingApp ? (
+                    <>Continue Full Application <ArrowRightIcon className="ml-2 h-3 w-3" /></>
+                  ) : (
+                    <>Skip to Full Application <ArrowRightIcon className="ml-2 h-3 w-3" /></>
+                  )}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>

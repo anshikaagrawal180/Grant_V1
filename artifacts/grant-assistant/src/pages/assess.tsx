@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,8 +7,13 @@ import {
   useGetGrantOpportunity, 
   getGetGrantOpportunityQueryKey,
   useAssessGrantFit,
-  useDraftGrantSection
+  useDraftGrantSection,
+  useCreateApplication,
+  useListApplications,
+  getListApplicationsQueryKey
 } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { sessionHeaders } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,9 +24,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { 
-  ArrowLeftIcon, BuildingIcon, TargetIcon, CheckCircleIcon, XCircleIcon, 
+  ArrowLeftIcon, ArrowRightIcon, BuildingIcon, TargetIcon, CheckCircleIcon, XCircleIcon, 
   AlertTriangleIcon, ChevronDownIcon, ChevronUpIcon, PenToolIcon, Loader2Icon, SparklesIcon,
-  CheckIcon, CheckSquareIcon
+  CheckIcon, CheckSquareIcon, InfoIcon, ListChecksIcon, LightbulbIcon
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -51,6 +56,8 @@ export default function AssessPage() {
   const params = useParams();
   const oppId = params.oppId || "";
   const { toast } = useToast();
+  const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
 
   const [activeDraft, setActiveDraft] = useState<string | null>(null);
   const [draftResults, setDraftResults] = useState<Record<string, any>>({});
@@ -64,6 +71,36 @@ export default function AssessPage() {
 
   const assessMutation = useAssessGrantFit();
   const draftMutation = useDraftGrantSection();
+  const createApplication = useCreateApplication({ request: { headers: sessionHeaders() } });
+  const { data: applications = [], isLoading: appsLoading, isError: appsListError } = useListApplications({
+    query: { queryKey: getListApplicationsQueryKey() },
+    request: { headers: sessionHeaders() }
+  });
+
+  const existingApp = grantDetail ? applications.find(a => a.grantId === grantDetail.id) : undefined;
+
+  const handleStartApplication = () => {
+    if (!grantDetail) return;
+    if (existingApp && !appsListError) {
+      navigate('/apply/' + existingApp.id);
+      return;
+    }
+    createApplication.mutate({
+      data: {
+        grantId: grantDetail.id,
+        grantTitle: grantDetail.opportunityTitle,
+        agencyName: grantDetail.synopsis?.agencyName || grantDetail.owningAgencyCode || ''
+      }
+    }, {
+      onSuccess: (app) => {
+        queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+        navigate('/apply/' + app.id);
+      },
+      onError: (err: Error) => {
+        toast({ title: "Error", description: err.message, variant: "destructive" });
+      }
+    });
+  };
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -417,6 +454,115 @@ export default function AssessPage() {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Warnings / Eligibility Risks */}
+              {assessment.warnings && assessment.warnings.length > 0 && (
+                <Card className="shadow-sm border-amber-300/50 bg-amber-50/50 dark:bg-amber-950/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2 text-amber-800 dark:text-amber-400">
+                      <AlertTriangleIcon className="h-4 w-4" /> Eligibility Risks &amp; Warnings
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0 space-y-2">
+                    {assessment.warnings.map((w: { severity: string; message: string }, i: number) => (
+                      <div key={i} className={`flex items-start gap-3 p-3 rounded-md border text-sm ${
+                        w.severity === 'critical' ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-800' :
+                        w.severity === 'warning' ? 'bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800' :
+                        'bg-blue-50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-800'
+                      }`}>
+                        {w.severity === 'critical' ? (
+                          <XCircleIcon className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                        ) : w.severity === 'warning' ? (
+                          <AlertTriangleIcon className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <InfoIcon className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <Badge variant="outline" className={`text-[10px] font-bold uppercase mr-2 px-1.5 py-0 ${
+                            w.severity === 'critical' ? 'border-red-400 text-red-600' :
+                            w.severity === 'warning' ? 'border-amber-400 text-amber-700' :
+                            'border-blue-400 text-blue-600'
+                          }`}>{w.severity}</Badge>
+                          <span className="text-foreground">{w.message}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Recommendations */}
+              {assessment.recommendations && assessment.recommendations.length > 0 && (
+                <Card className="shadow-sm border-primary/20 bg-primary/5">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2 text-primary">
+                      <LightbulbIcon className="h-4 w-4" /> AI Recommendations
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <ul className="space-y-2">
+                      {assessment.recommendations.map((r: string, i: number) => (
+                        <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                          <span className="text-primary font-bold mt-0.5 shrink-0">{i + 1}.</span> <span>{r}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Pre-Submission Checklist */}
+              {assessment.checklist && assessment.checklist.length > 0 && (
+                <Card className="shadow-sm border-emerald-300/50 bg-emerald-50/50 dark:bg-emerald-950/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2 text-emerald-800 dark:text-emerald-400">
+                      <ListChecksIcon className="h-4 w-4" /> Pre-Submission Checklist
+                    </CardTitle>
+                    <p className="text-xs text-muted-foreground">Action items to prepare before submitting</p>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <ul className="space-y-2">
+                      {assessment.checklist.map((item: string, i: number) => (
+                        <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                          <CheckCircleIcon className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" /> <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* CTA: Start Full Application */}
+              <Card className="shadow-md border-primary/30 bg-primary/5">
+                <CardContent className="p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-bold text-foreground mb-1">Ready to move forward?</h3>
+                    <p className="text-sm text-muted-foreground">Open the full application workspace to fill out detailed sections with AI coaching.</p>
+                  </div>
+                  {appsListError && (
+                    <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                      <AlertTriangleIcon className="h-3 w-3 shrink-0" />
+                      Could not verify existing applications — a new workspace will be created if one doesn't already exist.
+                    </p>
+                  )}
+                  <Button
+                    onClick={handleStartApplication}
+                    disabled={createApplication.isPending || appsLoading}
+                    className="shrink-0 min-w-[200px]"
+                    size="lg"
+                  >
+                    {createApplication.isPending ? (
+                      <><Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> Setting up...</>
+                    ) : appsLoading ? (
+                      <><Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> Loading...</>
+                    ) : existingApp ? (
+                      <>Continue Application <ArrowRightIcon className="ml-2 h-4 w-4" /></>
+                    ) : (
+                      <>Start Full Application <ArrowRightIcon className="ml-2 h-4 w-4" /></>
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
 
               {/* Actionable Drafts */}
               <div className="pt-4 border-t">
