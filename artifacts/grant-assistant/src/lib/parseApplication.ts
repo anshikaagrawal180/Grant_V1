@@ -1,3 +1,8 @@
+import * as pdfjsLib from "pdfjs-dist";
+import pdfjsWorkerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import mammoth from "mammoth";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
 export interface ParsedApplicationData {
   orgName?: string;
@@ -16,7 +21,26 @@ export interface ParsedApplicationData {
   teamCapacity?: string;
 }
 
-// ── Text extraction ──────────────────────────────────────────────────────────
+// ── Text extraction ───────────────────────────────────────────────────────────
+
+async function extractFromPdf(buffer: ArrayBuffer): Promise<string> {
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+  const parts: string[] = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const pageText = content.items
+      .map((item: any) => ("str" in item ? item.str : ""))
+      .join(" ");
+    parts.push(pageText);
+  }
+  return parts.join("\n");
+}
+
+async function extractFromDocx(buffer: ArrayBuffer): Promise<string> {
+  const result = await mammoth.extractRawText({ arrayBuffer: buffer });
+  return result.value;
+}
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -36,91 +60,20 @@ function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
   });
 }
 
-/**
- * Extract readable ASCII text from a PDF binary buffer.
- * PDFs embed text in content streams using BT/ET markers.
- */
-function extractTextFromPdf(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let raw = "";
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
-    if (b >= 32 && b < 127) raw += String.fromCharCode(b);
-    else if (b === 10 || b === 13) raw += " ";
-  }
-
-  // Pull out strings inside parentheses from BT...ET content streams
-  const lines: string[] = [];
-  const btBlocks = raw.matchAll(/BT\s+([\s\S]*?)ET/g);
-  for (const block of btBlocks) {
-    const strings = block[1].matchAll(/\(([^)]{1,300})\)/g);
-    for (const s of strings) {
-      const cleaned = s[1].replace(/\\[nrt\\()]/g, " ").trim();
-      if (cleaned.length > 2) lines.push(cleaned);
-    }
-  }
-
-  if (lines.length > 0) return lines.join("\n");
-
-  // Fallback: grab all parenthesised strings from the raw bytes
-  const fallback: string[] = [];
-  const all = raw.matchAll(/\(([^)]{2,200})\)/g);
-  for (const m of all) {
-    const cleaned = m[1].replace(/\\[nrt\\()]/g, " ").trim();
-    if (cleaned.length > 2) fallback.push(cleaned);
-  }
-  return fallback.join("\n");
-}
-
-/**
- * Extract readable text from a DOCX (ZIP-based) ArrayBuffer.
- * Looks for the word/document.xml entry and strips XML tags.
- */
-function extractTextFromDocx(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let raw = "";
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
-    if (b >= 32 && b < 127) raw += String.fromCharCode(b);
-    else if (b === 10 || b === 13) raw += " ";
-  }
-
-  // Isolate word/document.xml content
-  const xmlMatch = raw.match(/word\/document\.xml([\s\S]{0,500000})/);
-  const xmlContent = xmlMatch ? xmlMatch[1] : raw;
-
-  // Extract text inside <w:t> elements
-  const words: string[] = [];
-  const wt = xmlContent.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g);
-  for (const m of wt) {
-    const text = m[1].trim();
-    if (text) words.push(text);
-  }
-
-  if (words.length > 0) return words.join(" ");
-
-  // Fallback: strip all XML tags
-  return xmlContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-}
-
 async function extractText(file: File): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase();
 
-  if (ext === "txt") {
-    return readFileAsText(file);
-  }
-
   if (ext === "pdf") {
-    const buffer = await readFileAsArrayBuffer(file);
-    return extractTextFromPdf(buffer);
+    const buf = await readFileAsArrayBuffer(file);
+    return extractFromPdf(buf);
   }
 
   if (ext === "docx") {
-    const buffer = await readFileAsArrayBuffer(file);
-    return extractTextFromDocx(buffer);
+    const buf = await readFileAsArrayBuffer(file);
+    return extractFromDocx(buf);
   }
 
-  // Unknown extension — try plain text as last resort
+  // TXT or any other extension — read as plain text
   return readFileAsText(file);
 }
 
@@ -128,10 +81,7 @@ async function extractText(file: File): Promise<string> {
 
 function extractAfterLabel(text: string, patterns: string[]): string | undefined {
   for (const pat of patterns) {
-    const re = new RegExp(
-      pat + "[:\\-\\s]*([^\\n]{3,200})",
-      "i"
-    );
+    const re = new RegExp(pat + "[:\\-\\s]*([^\\n]{3,200})", "i");
     const m = text.match(re);
     if (m) {
       const value = m[1].trim().replace(/\s+/g, " ");
@@ -169,8 +119,7 @@ function detectOrgType(text: string): string | undefined {
 
 function detectBoolean(text: string, patterns: string[]): boolean | undefined {
   for (const pat of patterns) {
-    const re = new RegExp(pat, "i");
-    if (re.test(text)) return true;
+    if (new RegExp(pat, "i").test(text)) return true;
   }
   return undefined;
 }
@@ -178,7 +127,6 @@ function detectBoolean(text: string, patterns: string[]): boolean | undefined {
 export function parseApplicationText(text: string): ParsedApplicationData {
   const result: ParsedApplicationData = {};
 
-  // Organization Name
   result.orgName = extractAfterLabel(text, [
     "organization name",
     "org(?:anization)?(?:\\s+legal)? name",
@@ -187,10 +135,8 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "name of organization",
   ]);
 
-  // Organization Type
   result.orgType = detectOrgType(text);
 
-  // Mission
   result.mission = extractParagraphAfterLabel(text, [
     "mission statement",
     "organizational mission",
@@ -198,7 +144,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "mission",
   ]);
 
-  // Project Title
   result.projectTitle = extractAfterLabel(text, [
     "project title",
     "project name",
@@ -209,7 +154,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "title",
   ]);
 
-  // Project Summary / Abstract
   result.projectSummary = extractParagraphAfterLabel(text, [
     "project summary",
     "project description",
@@ -222,7 +166,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "description of project",
   ]);
 
-  // Target Population
   result.targetPopulation = extractAfterLabel(text, [
     "target population",
     "population served",
@@ -232,7 +175,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "people served",
   ]);
 
-  // Geographic Focus
   result.geographicFocus = extractAfterLabel(text, [
     "geographic focus",
     "geographic area",
@@ -243,7 +185,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "region",
   ]);
 
-  // Funding Needed / Amount Requested
   result.fundingNeeded = extractAfterLabel(text, [
     "amount requested",
     "funding requested",
@@ -255,13 +196,11 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "budget request",
     "requested amount",
   ]);
-  // Fallback: pull a dollar figure if no label matched
   if (!result.fundingNeeded) {
-    const dollarMatch = text.match(/\$[\d,]+(?:\.\d{2})?/);
-    if (dollarMatch) result.fundingNeeded = dollarMatch[0];
+    const m = text.match(/\$[\d,]+(?:\.\d{2})?/);
+    if (m) result.fundingNeeded = m[0];
   }
 
-  // Prior Grant Experience
   result.priorGrantExperience = extractParagraphAfterLabel(text, [
     "prior grant experience",
     "previous grants",
@@ -270,7 +209,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "prior funding",
   ]);
 
-  // Boolean checklist items
   if (detectBoolean(text, ["501\\(c\\)\\(?3\\)?", "501c3", "irs tax.?exempt"])) {
     result.hasIRS501c3 = true;
   }
@@ -284,7 +222,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     result.hasEvalPlan = true;
   }
 
-  // Team Capacity
   result.teamCapacity = extractParagraphAfterLabel(text, [
     "team capacity",
     "organizational capacity",
@@ -294,7 +231,6 @@ export function parseApplicationText(text: string): ParsedApplicationData {
     "project team",
   ]);
 
-  // Remove undefined fields so callers can use Object.keys reliably
   return Object.fromEntries(
     Object.entries(result).filter(([, v]) => v !== undefined && v !== "")
   ) as ParsedApplicationData;
@@ -311,7 +247,7 @@ export interface ParseResult {
   message: string;
 }
 
-const TOTAL_TEXT_FIELDS = 9; // orgName, mission, projectTitle, projectSummary, targetPopulation, geographicFocus, fundingNeeded, priorGrantExperience, teamCapacity
+const TOTAL_FIELDS = 14;
 
 export async function parseApplicationFile(file: File): Promise<ParseResult> {
   const text = await extractText(file);
@@ -341,18 +277,13 @@ export async function parseApplicationFile(file: File): Promise<ParseResult> {
   const coreFound = requiredFields.filter((f) => !!data[f]).length;
 
   if (coreFound === requiredFields.length) {
-    return {
-      data,
-      fieldsFound,
-      status: "success",
-      message: "Fields auto-filled from document",
-    };
+    return { data, fieldsFound, status: "success", message: "Fields auto-filled from document" };
   }
 
   return {
     data,
     fieldsFound,
     status: "partial",
-    message: `Some fields could not be detected (${fieldsFound} of ${TOTAL_TEXT_FIELDS + 5} filled).`,
+    message: `Some fields could not be detected (${fieldsFound} of ${TOTAL_FIELDS} filled).`,
   };
 }
