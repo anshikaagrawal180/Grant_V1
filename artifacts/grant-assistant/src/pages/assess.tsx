@@ -334,7 +334,14 @@ export default function AssessPage() {
                       <XCircleIcon className="h-4 w-4 shrink-0 mt-0.5" />
                     )}
                     <div>
-                      <p className="font-medium">{uploadMessage}</p>
+                      <p className="font-medium">
+                        {uploadMessage}
+                        {fieldsAutoFilled > 0 && (
+                          <span className="ml-2 text-xs font-normal opacity-75">
+                            ({fieldsAutoFilled} field{fieldsAutoFilled !== 1 ? "s" : ""} detected)
+                          </span>
+                        )}
+                      </p>
                       {(uploadStatus === "success" || uploadStatus === "partial") && (
                         <p className="text-xs mt-0.5 opacity-80">
                           Review auto-filled information before analysis.
