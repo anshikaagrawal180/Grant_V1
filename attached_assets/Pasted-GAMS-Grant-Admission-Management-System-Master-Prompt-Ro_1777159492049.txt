@@ -1,0 +1,71 @@
+GAMS: Grant Admission Management System (Master Prompt)
+Role: Senior Full-Stack Engineer & AI Architect.
+Objective: Build a complete, multi-role Grant Admission Management System with RAG-based document parsing and qualitative AI scoring.
+
+1. Visual Identity & Design System
+
+Colors: Primary: Emerald Green (#10b981); Secondary/Accent: Light Mint Green (#f0fdf4); Background: White.
+
+UI/UX Standards: * Use Tailwind CSS.
+
+Action Buttons: Bold, high-contrast, rounded-lg, and visually distinct from text.
+
+Layout: A sidebar navigation for the "Inbox" and "Status," with a central "Workspace" for forms and reviews.
+
+Developer Shortcut: Include a "Role Switcher" toggle in the top-right navbar for testing (Applicant ↔ Reviewer).
+
+2. Database & State Management (PostgreSQL)
+
+Infrastructure: Connect to Replit PostgreSQL.
+
+Schema:
+
+applications: Store id, user_id, grant_id, form_data (JSONB), status (Draft, Submitted, Under Review, Decision Sent), and ai_score_report (JSONB).
+
+notifications: Store id, target_user_id, message, type (Request Info, Decision, General), and is_read.
+
+Persistence: Every field update must trigger a debounced auto-save to the database. "Edit" modes must reload this state perfectly.
+
+3. Application Workflow (Applicant Side)
+
+Stage 1: Grant Choice: Visual cards showing grant options.
+
+Stage 2: AI OCR Auto-Fill: Provide a file upload (PDF/DOCX). Use an LLM to parse the document and auto-populate the form.
+
+Stage 3: RAG Assistant: A chat sidebar that references a documents/ folder containing grant rubrics to answer applicant questions.
+
+Stage 4: Qualitative Pre-Scoring: * The Grader: Use GPT-4o to analyze writing quality (Clarity, Persuasiveness, Alignment).
+
+Output: A percentage score and a color-coded "Improvement Checklist."
+
+Stage 5: Final Submission: Locks the application and notifies the Reviewer.
+
+4. Management Workflow (Reviewer Side)
+
+Dashboard: List of all "Submitted" applications.
+
+Quick Review: AI-generated summary of the application vs. the grant's mission.
+
+Manual Review Workspace: * Side-by-side view of the application data.
+
+Request Feature: Next to every field, an "Ask for Edit" button that sends an in-app notification to the applicant.
+
+The Result Page: Four primary action buttons:
+
+[Reject]: Triggers a reason-based notification.
+
+[Approved]: Triggers a success notification.
+
+[Approved with Conditions]: Triggers a success notification with a "Documents Required" task.
+
+[Sent Back]: Unlocks the application for user edits and sets status to "Revision Required."
+
+5. Technical Requirements
+
+Frontend: React.js.
+
+Backend: FastAPI (Python).
+
+AI Orchestration: LangChain for RAG and Pydantic for structured data extraction.
+
+Inbox: Create an internal messaging system (In-App Only) where all system/reviewer messages are stored and marked as read.

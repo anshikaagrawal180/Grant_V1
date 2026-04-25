@@ -1,0 +1,96 @@
+In the **Assess Fit & Draft** section of my existing app, add a new **Upload Application** feature that lets the user upload a grant application file and auto-fill the form fields from the document.
+
+Important:
+
+* Do not redesign the whole page
+* Keep my current layout and styling
+* Add this feature cleanly into the existing **Applicant Profile / Project Details** form
+* Keep the current manual form entry option too
+* Do not break the existing “Analyze My Fit” flow
+
+What I want:
+
+1. Add an **Upload Application** button near the top of the Assess Fit form
+2. Allow upload of common file types such as PDF, DOCX, and TXT
+3. After upload, extract text from the file and map it into the existing fields on the form
+4. Auto-fill the fields if matching information is found
+5. Let the user review and edit the auto-filled values before clicking **Analyze My Fit**
+6. If some fields are not found, leave them blank
+7. Show a small status message like:
+
+   * “Application uploaded successfully”
+   * “Fields auto-filled from document”
+   * “Some fields could not be detected”
+
+Map extracted content into these fields if possible:
+
+* Organization Name
+* Organization Type
+* Organization Mission
+* Proposed Project Title
+* Project Summary
+* Target Population
+* Geographic Focus
+* Estimated Funding Needed
+
+If the uploaded application includes other common sections, also try to detect and store these for later scoring logic:
+
+* Statement of Need
+* Goals and Objectives
+* Methods and Activities
+* Evaluation Plan
+* Budget Narrative
+* Nonprofit Status
+* Audited Financials
+* Board Information
+
+Extraction logic:
+
+* Use simple text extraction and pattern matching
+* Detect headings like:
+
+  * Organization Name:
+  * Organization Type:
+  * Mission Statement:
+  * Project Title:
+  * Project Summary:
+  * Target Population:
+  * Geographic Focus:
+  * Funding Amount Requested:
+  * Budget Narrative:
+* Also handle slight variations in section labels
+* Make the parser reasonably flexible, not overly strict
+
+UI requirements:
+
+* Add the upload control in a natural place above or near the Applicant Profile form
+* Add a small loading state like “Reading application...”
+* Add a success/error message after parsing
+* Add a small note saying: “Review auto-filled information before analysis”
+
+Behavior requirements:
+
+* Uploading a file should populate the existing form state
+* Users should still be able to manually edit every field after autofill
+* If extraction fails, do not crash the page
+* If only partial data is found, populate only those fields
+
+Implementation guidance:
+
+* Create a clean helper/parser function for document extraction
+* Connect the parsed values to the existing form state
+* Keep the code modular and easy to extend later
+* Add comments showing:
+
+  * where upload handling lives
+  * where parsing happens
+  * where autofill updates the form state
+
+If my current app already has file upload utilities, reuse them.
+If not, add a simple upload flow just for this page.
+
+At the end, tell me:
+
+* where the upload component was added
+* where the extraction/parsing logic lives
+* which fields are currently auto-filled

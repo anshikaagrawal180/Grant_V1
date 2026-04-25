@@ -8,3 +8,4 @@ export * from "./application-documents";
 export * from "./ai-reviews";
 export * from "./human-reviews";
 export * from "./application-status-history";
+export * from "./notifications";
