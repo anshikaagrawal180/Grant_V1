@@ -299,7 +299,7 @@ Respond with exactly this structure:
     const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
     const feedback = JSON.parse(clean);
 
-    // Save feedback + update status
+    // Save feedback + update status (scope to session for security)
     const [updated] = await db
       .update(grantApplicationsTable)
       .set({
@@ -308,7 +308,12 @@ Respond with exactly this structure:
         applicationStatus: "scored",
         updatedAt: new Date(),
       })
-      .where(eq(grantApplicationsTable.id, req.params.id))
+      .where(
+        and(
+          eq(grantApplicationsTable.id, req.params.id),
+          eq(grantApplicationsTable.sessionId, sessionId)
+        )
+      )
       .returning();
 
     res.json(updated);
