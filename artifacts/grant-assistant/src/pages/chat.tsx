@@ -152,24 +152,26 @@ export default function Chat() {
         className="flex-1 overflow-y-auto p-4 space-y-6 scroll-smooth"
       >
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 animate-in fade-in zoom-in duration-500">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-6 shadow-sm">
-              <SparklesIcon className="w-8 h-8" />
+          <div className="flex flex-col items-center pt-6 pb-4 px-2 animate-in fade-in zoom-in duration-500">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm shrink-0">
+                <SparklesIcon className="w-5 h-5" />
+              </div>
+              <h2 className="text-xl font-bold">How can I help you secure funding?</h2>
             </div>
-            <h2 className="text-2xl font-bold mb-2">How can I help you secure funding?</h2>
-            <p className="text-muted-foreground mb-8 max-w-md">
+            <p className="text-muted-foreground mb-6 max-w-md text-sm text-center">
               I'm an expert on grant applications, eligibility, and paperwork. Ask me anything, and I'll cite my sources.
             </p>
             
             {suggestedQuestions.length > 0 && (
-              <div className="w-full max-w-lg space-y-3">
-                <p className="text-sm font-medium text-muted-foreground text-left ml-1">Suggested questions</p>
-                <div className="flex flex-col gap-2">
+              <div className="w-full max-w-2xl space-y-3">
+                <p className="text-sm font-medium text-muted-foreground ml-1">Suggested questions</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {suggestedQuestions.map((q, i) => (
                     <button
                       key={i}
                       onClick={() => handleSubmit(q)}
-                      className="text-left p-3 md:p-4 rounded-xl border bg-card hover:bg-accent hover:border-accent-foreground/20 transition-all text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5"
+                      className="text-left p-3 rounded-xl border bg-card hover:bg-accent hover:border-accent-foreground/20 transition-all text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5"
                     >
                       {q}
                     </button>
