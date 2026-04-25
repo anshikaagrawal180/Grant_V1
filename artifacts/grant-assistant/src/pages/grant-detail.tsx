@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ArrowLeftIcon, BuildingIcon, CalendarIcon, BanknoteIcon, ArrowRightIcon, TargetIcon, LayersIcon, InfoIcon, FileTextIcon } from "lucide-react";
+import DOMPurify from "dompurify";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function GrantDetailPage() {
@@ -158,7 +159,7 @@ export default function GrantDetailPage() {
               </h2>
               <div className="prose prose-sm md:prose-base max-w-none text-muted-foreground">
                 {synopsis.synopsisDesc ? (
-                  <div dangerouslySetInnerHTML={{ __html: (synopsis.synopsisDesc as string).replace(/\n/g, '<br/>') }} />
+                  <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((synopsis.synopsisDesc as string).replace(/\n/g, '<br/>')) }} />
                 ) : (
                   <p className="italic">No description provided.</p>
                 )}
