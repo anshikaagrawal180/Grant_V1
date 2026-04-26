@@ -1,0 +1,133 @@
+The "Analyze My Fit" button is throwing an HTTP 500 error. Fix the button by replacing or repairing the current backend call and wiring it to a local scoring function inside the app.
+
+Important:
+
+* Do not redesign the page
+* Do not change the overall layout
+* Keep the current form and current button
+* Make the button work using local app logic, not a failing external request
+* Prevent HTTP 500 on click
+
+What I want the button to do:
+When the user clicks "Analyze My Fit", take the current form values and readiness checklist values, run local scoring logic, and show applicant-facing results on the right panel.
+
+Use this logic:
+
+1. Read all current form fields from the Assess Fit form, including if available:
+
+* organization name
+* organization type
+* organization mission
+* proposed project title
+* project summary
+* target population
+* geographic focus
+* estimated funding needed
+
+Also use readiness checklist values if checked:
+
+* 501(c)(3) status
+* audited financials
+* active board
+* evaluation plan
+
+2. Calculate 4 internal scores:
+
+A. Completion Score out of 100
+
+* core fields filled = 60 points
+  Formula:
+  (number of filled core fields / total core fields) * 60
+  Use these core fields:
+  organization name, organization type, mission, project title, project summary, target population, geographic focus
+
+* readiness checklist completion = 40 points
+  Formula:
+  (number of checked readiness items / total readiness items) * 40
+
+B. Clarity Score out of 100
+Use these sections:
+
+* mission
+* project summary
+* target population
+* geographic focus
+
+For each section:
+
+* 0 points if blank
+* 10 points if very short or vague
+* 25 points if reasonably specific
+  Cap total at 100
+
+C. Eligibility Fit Score out of 100
+Use simple rules based on the selected grant if that exists in my app.
+If no selected grant exists yet, use a general fit check:
+
+* nonprofit type or recognized organization type = 30 points
+* geographic focus provided = 25 points
+* mission/project alignment seems valid = 25 points
+* readiness indicators such as 501(c)(3) or board/evaluation = 20 points
+
+D. Purpose Match Score out of 100
+Use simple keyword matching from mission + project summary.
+If arts-related words appear such as:
+arts, culture, workshop, exhibition, artist, creative, community
+then assign higher purpose match for arts grants.
+If wildfire-related words appear such as:
+wildfire, fire prevention, forest, resilience, vegetation
+then assign higher purpose match for wildfire grants.
+Use:
+
+* strong match = 80 to 100
+* medium match = 50 to 79
+* weak match = below 50
+
+3. Convert the internal scores into applicant-facing outputs.
+   Do not show raw scores unless needed for debugging.
+
+Show these outputs on the right panel:
+
+* status
+* looks complete
+* still missing
+* needs clarification
+* eligibility notes
+* recommended next steps
+
+Use these status rules in this order:
+
+* if important core fields are missing -> "Missing Required Information"
+* else if clarity score < 40 -> "Needs Clarification"
+* else if eligibility fit score < 50 -> "Possible Eligibility Issue"
+* else if completion >= 75 and clarity >= 60 and eligibility >= 60 and purpose match >= 60 -> "Nearly Ready to Submit"
+* else -> "More Information Needed"
+
+4. Build the response content
+
+* "looks complete" should list what is present
+* "still missing" should list blank core fields
+* "needs clarification" should list weak/vague sections
+* "eligibility notes" should use calm phrases like "appears to meet" or "may need confirmation"
+* "recommended next steps" should be based on the weakest areas
+
+5. Error handling
+
+* If the current backend/API call is causing the 500 error, remove or bypass it for this button
+* The button should never crash the page
+* Add try/catch handling
+* If something fails, show a graceful message in the right panel instead of a toast crash
+
+Implementation requirements:
+
+* Put the scoring logic in one helper function or utility
+* Wire the Analyze My Fit button to that local function
+* Update the right panel state with the returned assessment result
+* Keep the current UI styling
+* Add comments so I can see where the button logic, scoring logic, and result rendering are connected
+
+At the end, tell me:
+
+* where the Analyze My Fit click handler lives
+* where the local scoring logic lives
+* what was causing the HTTP 500 and how you bypassed/fixed it

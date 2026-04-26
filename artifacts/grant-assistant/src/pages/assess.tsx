@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { 
   useGetGrantOpportunity, 
   getGetGrantOpportunityQueryKey,
-  useAssessGrantFit,
   useDraftGrantSection,
   useCreateApplication,
   useListApplications,
@@ -34,6 +33,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { ApplicationUploadPanel } from "@/components/application-upload-panel";
 import type { ParsedApplicationData } from "@/lib/parseApplication";
+// ── Local scoring engine (replaces the failing backend /assess call) ──────────
+import { runLocalAssessment, type AssessmentResult } from "@/lib/assessFit";
 
 const profileSchema = z.object({
   orgName: z.string().min(1, "Required"),
@@ -71,7 +72,8 @@ export default function AssessPage() {
     }
   });
 
-  const assessMutation = useAssessGrantFit();
+  const [assessment, setAssessment] = useState<AssessmentResult | null>(null);
+  const [isAssessing, setIsAssessing] = useState(false);
   const draftMutation = useDraftGrantSection();
   const createApplication = useCreateApplication({ request: { headers: sessionHeaders() } });
   const { data: applications = [], isLoading: appsLoading, isError: appsListError } = useListApplications({
@@ -143,31 +145,32 @@ export default function AssessPage() {
 
   const onSubmit = (data: ProfileFormValues) => {
     if (!grantDetail) return;
-    
-    assessMutation.mutate({
-      data: {
-        grantDetail,
-        applicantProfile: data
-      }
-    }, {
-      onSuccess: () => {
-        toast({
-          title: "Assessment Complete",
-          description: "Your fit has been successfully analyzed.",
-        });
-      },
-      onError: (err: any) => {
-        toast({
-          title: "Assessment Failed",
-          description: err?.message || "Something went wrong.",
-          variant: "destructive"
-        });
-      }
-    });
+
+    setIsAssessing(true);
+    try {
+      const result = runLocalAssessment(data, {
+        title: grantDetail.opportunityTitle,
+        agency: grantDetail.synopsis?.agencyName || grantDetail.owningAgencyCode || "",
+        description: grantDetail.synopsis?.synopsisDesc || "",
+      });
+      setAssessment(result);
+      toast({
+        title: "Assessment Complete",
+        description: "Your fit has been successfully analyzed.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Assessment Failed",
+        description: err?.message || "Something went wrong.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAssessing(false);
+    }
   };
 
   const handleDraftSection = (section: string) => {
-    if (!grantDetail || !assessMutation.isSuccess) return;
+    if (!grantDetail || !assessment) return;
     
     setActiveDraft(section);
     draftMutation.mutate({
@@ -212,9 +215,6 @@ export default function AssessPage() {
   if (!grantDetail) {
     return <div className="container mx-auto p-8 text-center text-muted-foreground">Grant not found.</div>;
   }
-
-  const assessment = assessMutation.data;
-  const isAssessing = assessMutation.isPending;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
