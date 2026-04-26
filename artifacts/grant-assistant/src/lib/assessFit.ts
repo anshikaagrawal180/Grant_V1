@@ -56,46 +56,80 @@ export interface GrantContext {
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
-/** Points assigned to a single text field based on its specificity. */
-function clarityPoints(text: string | undefined): number {
-  if (!text || text.trim().length === 0) return 0;
-  if (text.trim().length < 15) return 10;   // very short / vague
-  return 25;                                  // reasonably specific
-}
-
 function isFilled(val: string | undefined): boolean {
   return !!val && val.trim().length > 0;
+}
+
+/** Word count of a string. */
+function wordCount(text: string | undefined): number {
+  if (!text || !text.trim()) return 0;
+  return text.trim().split(/\s+/).length;
+}
+
+/**
+ * Graduated points for a text field.
+ * Returns 0–25 based on how detailed the response is (word count tiers).
+ */
+function clarityPoints(text: string | undefined): number {
+  const words = wordCount(text);
+  if (words === 0)   return 0;
+  if (words < 5)     return 5;   // a few words — almost nothing
+  if (words < 15)    return 11;  // a short phrase
+  if (words < 35)    return 17;  // a sentence or two
+  if (words < 75)    return 21;  // a decent paragraph
+  if (words < 150)   return 24;  // thorough
+  return 25;                      // very detailed
 }
 
 // ─── Score A: Completion (0–100) ──────────────────────────────────────────────
 
 function scoreCompletion(p: ProfileInput): number {
+  // Core field presence: 7 fields × up to ~6 pts each = 42 pts max
   const coreFields = [
     p.orgName, p.orgType, p.mission,
     p.projectTitle, p.projectSummary,
     p.targetPopulation, p.geographicFocus,
   ];
   const filledCore = coreFields.filter(isFilled).length;
-  const coreScore = (filledCore / coreFields.length) * 60;
+  const presenceScore = (filledCore / coreFields.length) * 42;
 
-  const readinessItems = [
+  // Narrative depth: weighted by word count across key text fields (0–28 pts)
+  function depthScore(text: string | undefined, target: number): number {
+    const w = wordCount(text);
+    return Math.min(1, w / target) * 7;
+  }
+  const narrativeScore =
+    depthScore(p.mission, 40) +
+    depthScore(p.projectSummary, 60) +
+    depthScore(p.priorGrantExperience, 40) +
+    depthScore(p.teamCapacity, 40);
+
+  // Readiness indicators: 0–30 pts (7.5 per checked box)
+  const checkedCount = [
     p.hasIRS501c3, p.hasBoardOfDirectors, p.hasFinancials, p.hasEvalPlan,
-  ];
-  const checkedCount = readinessItems.filter(Boolean).length;
-  const readinessScore = (checkedCount / readinessItems.length) * 40;
+  ].filter(Boolean).length;
+  const readinessScore = (checkedCount / 4) * 30;
 
-  return Math.round(coreScore + readinessScore);
+  return Math.round(Math.min(100, presenceScore + narrativeScore + readinessScore));
 }
 
 // ─── Score B: Clarity (0–100) ─────────────────────────────────────────────────
 
 function scoreClarity(p: ProfileInput): number {
-  const raw =
+  // Four primary fields × 25 pts each = 100 max, but scored on word-count tiers
+  const primary =
     clarityPoints(p.mission) +
     clarityPoints(p.projectSummary) +
     clarityPoints(p.targetPopulation) +
     clarityPoints(p.geographicFocus);
-  return Math.min(100, raw);
+
+  // Bonus depth fields (up to 20 extra pts that push score toward 100 when detailed)
+  const bonus =
+    Math.min(10, (wordCount(p.priorGrantExperience) / 50) * 10) +
+    Math.min(10, (wordCount(p.teamCapacity) / 50) * 10);
+
+  // Normalise: primary max = 100, bonus allows recovery of any shortfall
+  return Math.round(Math.min(100, primary + bonus));
 }
 
 // ─── Score C: Eligibility Fit (0–100) ────────────────────────────────────────
@@ -105,17 +139,32 @@ const RECOGNIZED_ORG_TYPES = ["nonprofit", "university", "tribal", "government"]
 function scoreEligibility(p: ProfileInput): number {
   let score = 0;
 
-  // Recognized org type → 30 pts
+  // Org type (0–30 pts): recognized type = 30, other filled = 15, missing = 0
   if (p.orgType && RECOGNIZED_ORG_TYPES.includes(p.orgType)) score += 30;
+  else if (isFilled(p.orgType)) score += 15;
 
-  // Geographic focus provided → 25 pts
-  if (isFilled(p.geographicFocus)) score += 25;
+  // Geographic focus (0–15 pts): present + specific = 15, present = 10
+  if (isFilled(p.geographicFocus)) {
+    score += wordCount(p.geographicFocus) >= 3 ? 15 : 10;
+  }
 
-  // Mission or summary present → 25 pts
-  if (isFilled(p.mission) || isFilled(p.projectSummary)) score += 25;
+  // Mission quality (0–15 pts): graduated by word count
+  const missionWords = wordCount(p.mission);
+  if (missionWords >= 30) score += 15;
+  else if (missionWords >= 10) score += 10;
+  else if (missionWords > 0)  score += 5;
 
-  // Any readiness indicator checked → 20 pts
-  if (p.hasIRS501c3 || p.hasBoardOfDirectors || p.hasEvalPlan) score += 20;
+  // Project summary (0–10 pts)
+  const summaryWords = wordCount(p.projectSummary);
+  if (summaryWords >= 40) score += 10;
+  else if (summaryWords >= 15) score += 6;
+  else if (summaryWords > 0)   score += 3;
+
+  // Readiness indicators: 5 pts each (0–20 pts total, one per item)
+  if (p.hasIRS501c3)        score += 7;
+  if (p.hasBoardOfDirectors) score += 5;
+  if (p.hasFinancials)       score += 5;
+  if (p.hasEvalPlan)         score += 5;
 
   return Math.min(100, score);
 }
@@ -138,30 +187,33 @@ function detectGrantDomain(grantText: string): string | null {
 }
 
 function scorePurposeMatch(p: ProfileInput, grant?: GrantContext): number {
-  const applicantText = `${p.mission ?? ""} ${p.projectSummary ?? ""}`.toLowerCase();
+  const applicantText = `${p.mission ?? ""} ${p.projectSummary ?? ""} ${p.teamCapacity ?? ""} ${p.priorGrantExperience ?? ""}`.toLowerCase();
   const grantText = `${grant?.title ?? ""} ${grant?.description ?? ""} ${grant?.agency ?? ""}`.toLowerCase();
 
-  const hasContent = applicantText.trim().length > 20;
-  if (!hasContent) return 10;
+  const appWords = wordCount(applicantText);
+  if (appWords < 5) return 8; // essentially empty
 
   const domain = detectGrantDomain(grantText);
 
   if (domain) {
-    // Specific grant domain detected — measure keyword overlap
+    // Specific grant domain detected — continuous ratio scoring
     const kws = KEYWORD_SETS[domain];
     const hits = kws.filter(kw => applicantText.includes(kw)).length;
     const ratio = hits / kws.length;
-    if (ratio >= 0.5) return Math.min(100, Math.round(80 + ratio * 20));
-    if (ratio >= 0.2) return Math.round(50 + ratio * 100);
-    return 35; // content present but no domain keyword matches
+    // Continuous: 25 base + up to 75 more from keyword match ratio
+    const rawScore = 25 + Math.round(ratio * 75);
+    // Depth bonus: more text = slightly higher (up to +5)
+    const depthBonus = Math.min(5, Math.floor(appWords / 30));
+    return Math.min(100, rawScore + depthBonus);
   }
 
-  // No specific domain — check generic keyword coverage
+  // No specific domain — check generic keyword coverage across all sets
   const allKws = Object.values(KEYWORD_SETS).flat();
   const hits = allKws.filter(kw => applicantText.includes(kw)).length;
-  if (hits >= 3) return 70;
-  if (hits >= 1) return 50;
-  return 40; // has content but no specific keywords
+  // Continuous: each unique keyword hit adds ~6 pts from a 30-pt base
+  const rawScore = 30 + Math.min(hits * 6, 55);
+  const depthBonus = Math.min(5, Math.floor(appWords / 30));
+  return Math.min(100, rawScore + depthBonus);
 }
 
 // ─── Build human-readable outputs ────────────────────────────────────────────

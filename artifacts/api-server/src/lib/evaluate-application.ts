@@ -18,7 +18,7 @@
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type EvaluationStatus =
-  | "Nearly Ready to Submit"
+  | "Strong Profile"
   | "More Information Needed"
   | "Missing Required Documents"
   | "Needs Clarification"
@@ -410,7 +410,7 @@ export function evaluateApplication(
     totalClarityScore >= 65 &&
     purposeMatchScore >= 70
   ) {
-    status = "Nearly Ready to Submit";
+    status = "Strong Profile";
   } else {
     status = "More Information Needed";
   }
@@ -512,7 +512,7 @@ export function evaluateApplication(
   }
 
   if (needsClarification.length > 0) {
-    recommendedNextSteps.push(`Strengthen the following sections before submitting: ${needsClarification.slice(0, 2).map(s => s.split("—")[0].trim()).join(", ")}.`);
+    recommendedNextSteps.push(`Strengthen the following sections before applying: ${needsClarification.slice(0, 2).map(s => s.split("—")[0].trim()).join(", ")}.`);
   }
 
   if (nonprofitPts < 20) {
@@ -531,10 +531,10 @@ export function evaluateApplication(
     recommendedNextSteps.push(`In the Organizational Background section, clearly state how many years your organization has been operating and conducting arts/cultural programming.`);
   }
 
-  if (status === "Nearly Ready to Submit") {
-    recommendedNextSteps.push("Your application looks strong. Do a final review of all sections, then proceed to final submission.");
+  if (status === "Strong Profile") {
+    recommendedNextSteps.push("Your application looks strong. Do a final review of all sections to make sure everything is polished.");
   } else if (status === "More Information Needed" && recommendedNextSteps.length === 0) {
-    recommendedNextSteps.push("Add more detail to your weaker sections — especially goals, methods, and the budget narrative — before submitting.");
+    recommendedNextSteps.push("Add more detail to your weaker sections — especially goals, methods, and the budget narrative — to strengthen your application.");
   }
 
   return {
