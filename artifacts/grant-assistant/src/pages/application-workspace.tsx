@@ -5,7 +5,6 @@ import {
   getGetApplicationQueryKey,
   useAutoSaveApplication,
   useScoreApplication,
-  useSubmitApplication,
   useGetGrantOpportunity,
   getGetGrantOpportunityQueryKey
 } from "@workspace/api-client-react";
@@ -79,10 +78,8 @@ export default function ApplicationWorkspacePage() {
 
   const autoSave = useAutoSaveApplication({ request: { headers: sessionHeaders() } });
   const scoreApp = useScoreApplication({ request: { headers: sessionHeaders() } });
-  const submitApp = useSubmitApplication({ request: { headers: sessionHeaders() } });
 
   const isScored = app?.applicationStatus === "scored";
-  const isSubmitted = app?.applicationStatus === "submitted";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -171,18 +168,6 @@ export default function ApplicationWorkspacePage() {
     });
   };
 
-  const handleSubmit = () => {
-    submitApp.mutate({ id }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetApplicationQueryKey(id) });
-        toast({ title: "Application Submitted", description: "Your application has been submitted successfully." });
-      },
-      onError: (err: any) => {
-        toast({ title: "Error submitting application", description: err.message, variant: "destructive" });
-      }
-    });
-  };
-
   const handleAutoFill = (data: ParsedApplicationData) => {
     if (data.orgName)             form.setValue("orgName", data.orgName);
     if (data.orgType)             form.setValue("orgType", data.orgType);
@@ -251,7 +236,7 @@ export default function ApplicationWorkspacePage() {
             {saveStatus === 'error' && <span className="text-red-600 flex items-center gap-2"><AlertTriangleIcon className="w-3 h-3" /> Save failed</span>}
             {saveStatus === 'idle' && <span className="text-muted-foreground">All changes saved</span>}
           </div>
-          <Badge variant={isSubmitted ? "default" : isScored ? "secondary" : "outline"} className={isSubmitted ? "bg-emerald-600 hover:bg-emerald-700" : ""}>
+          <Badge variant={isScored ? "secondary" : "outline"}>
             {app.applicationStatus.toUpperCase()}
           </Badge>
         </div>
@@ -259,31 +244,20 @@ export default function ApplicationWorkspacePage() {
 
       <main className="flex-1 p-6 max-w-[1400px] mx-auto w-full">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-6 grid w-full grid-cols-3 max-w-[600px] mx-auto h-auto p-1 bg-background border">
+          <TabsList className="mb-6 grid w-full grid-cols-2 max-w-[400px] mx-auto h-auto p-1 bg-background border">
             <TabsTrigger value="form" className="py-2.5">
               1. Application
             </TabsTrigger>
             <Tooltip>
               <TooltipTrigger asChild>
                 <div>
-                  <TabsTrigger value="report" disabled={!isScored && !isSubmitted} className="py-2.5 w-full">
-                    {!isScored && !isSubmitted && <LockIcon className="w-3 h-3 mr-2 inline" />}
-                    2. Pre-Score Report
+                  <TabsTrigger value="report" disabled={!isScored} className="py-2.5 w-full">
+                    {!isScored && <LockIcon className="w-3 h-3 mr-2 inline" />}
+                    2. Score Report
                   </TabsTrigger>
                 </div>
               </TooltipTrigger>
-              {!isScored && !isSubmitted && <TooltipContent>Complete and score your application first.</TooltipContent>}
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div>
-                  <TabsTrigger value="submit" disabled={!isScored && !isSubmitted} className="py-2.5 w-full">
-                    {!isScored && !isSubmitted && <LockIcon className="w-3 h-3 mr-2 inline" />}
-                    3. Summary & Submit
-                  </TabsTrigger>
-                </div>
-              </TooltipTrigger>
-              {!isScored && !isSubmitted && <TooltipContent>Complete and score your application first.</TooltipContent>}
+              {!isScored && <TooltipContent>Score your application first.</TooltipContent>}
             </Tooltip>
           </TabsList>
 
@@ -293,9 +267,7 @@ export default function ApplicationWorkspacePage() {
               <div className="flex-1 bg-background rounded-xl border shadow-sm p-8 pb-32 relative">
                 <form className="space-y-12">
                   {/* ── Upload Application panel ─────────────────────────────── */}
-                  {!isSubmitted && (
-                    <ApplicationUploadPanel onAutoFill={handleAutoFill} />
-                  )}
+                  <ApplicationUploadPanel onAutoFill={handleAutoFill} />
                   {/* ── End upload panel ─────────────────────────────────────── */}
 
                   {/* Form Sections */}
@@ -304,7 +276,7 @@ export default function ApplicationWorkspacePage() {
                     <div className="grid gap-4">
                       <div className="grid gap-2">
                         <Label>Organization Name</Label>
-                        <Input {...form.register("orgName")} disabled={isSubmitted} />
+                        <Input {...form.register("orgName")} />
                       </div>
                       <div className="grid gap-2">
                         <Label>Organization Type</Label>
@@ -312,7 +284,7 @@ export default function ApplicationWorkspacePage() {
                           control={form.control}
                           name="orgType"
                           render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitted}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                               <SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="nonprofit">Nonprofit 501c3</SelectItem>
@@ -329,12 +301,12 @@ export default function ApplicationWorkspacePage() {
                       </div>
                       <div className="grid gap-2">
                         <Label>Mission Statement</Label>
-                        <Textarea {...form.register("mission")} rows={3} disabled={isSubmitted} />
+                        <Textarea {...form.register("mission")} rows={3} />
                       </div>
                       <div className="grid gap-2">
                         <Label>Organizational Background</Label>
                         <p className="text-xs text-muted-foreground">Brief history, track record, key partnerships</p>
-                        <Textarea {...form.register("orgBackground")} rows={5} disabled={isSubmitted} />
+                        <Textarea {...form.register("orgBackground")} rows={5} />
                       </div>
                     </div>
                   </section>
@@ -344,21 +316,21 @@ export default function ApplicationWorkspacePage() {
                     <div className="grid gap-4">
                       <div className="grid gap-2">
                         <Label>Project Title</Label>
-                        <Input {...form.register("projectTitle")} disabled={isSubmitted} />
+                        <Input {...form.register("projectTitle")} />
                       </div>
                       <div className="grid gap-2">
                         <Label>Project Summary</Label>
                         <p className="text-xs text-muted-foreground">Describe what you will do, for whom, and where</p>
-                        <Textarea {...form.register("projectSummary")} rows={4} disabled={isSubmitted} />
+                        <Textarea {...form.register("projectSummary")} rows={4} />
                       </div>
                       <div className="grid md:grid-cols-2 gap-4">
                         <div className="grid gap-2">
                           <Label>Target Population</Label>
-                          <Input {...form.register("targetPopulation")} disabled={isSubmitted} />
+                          <Input {...form.register("targetPopulation")} />
                         </div>
                         <div className="grid gap-2">
                           <Label>Geographic Focus</Label>
-                          <Input {...form.register("geographicFocus")} disabled={isSubmitted} />
+                          <Input {...form.register("geographicFocus")} />
                         </div>
                       </div>
                     </div>
@@ -368,7 +340,7 @@ export default function ApplicationWorkspacePage() {
                     <h3 className="text-xl font-semibold border-b pb-2">3. STATEMENT OF NEED</h3>
                     <div className="grid gap-2">
                       <p className="text-xs text-muted-foreground">Describe the problem your project addresses. Use data and evidence.</p>
-                      <Textarea {...form.register("needStatement")} rows={8} disabled={isSubmitted} />
+                      <Textarea {...form.register("needStatement")} rows={8} />
                       {app.aiFeedback?.sections?.find(s => s.key === "needStatement") && (
                         <FeedbackCard feedback={app.aiFeedback.sections.find(s => s.key === "needStatement")} />
                       )}
@@ -379,7 +351,7 @@ export default function ApplicationWorkspacePage() {
                     <h3 className="text-xl font-semibold border-b pb-2">4. GOALS & OBJECTIVES</h3>
                     <div className="grid gap-2">
                       <p className="text-xs text-muted-foreground">List 2-3 SMART goals and specific measurable objectives</p>
-                      <Textarea {...form.register("goals")} rows={6} disabled={isSubmitted} />
+                      <Textarea {...form.register("goals")} rows={6} />
                     </div>
                   </section>
 
@@ -387,7 +359,7 @@ export default function ApplicationWorkspacePage() {
                     <h3 className="text-xl font-semibold border-b pb-2">5. METHODS & ACTIVITIES</h3>
                     <div className="grid gap-2">
                       <p className="text-xs text-muted-foreground">Describe how you will carry out the project, timeline, and key activities</p>
-                      <Textarea {...form.register("methods")} rows={6} disabled={isSubmitted} />
+                      <Textarea {...form.register("methods")} rows={6} />
                     </div>
                   </section>
 
@@ -395,7 +367,7 @@ export default function ApplicationWorkspacePage() {
                     <h3 className="text-xl font-semibold border-b pb-2">6. EVALUATION PLAN</h3>
                     <div className="grid gap-2">
                       <p className="text-xs text-muted-foreground">How will you measure success? What data will you collect?</p>
-                      <Textarea {...form.register("evaluationPlan")} rows={5} disabled={isSubmitted} />
+                      <Textarea {...form.register("evaluationPlan")} rows={5} />
                     </div>
                   </section>
 
@@ -404,12 +376,12 @@ export default function ApplicationWorkspacePage() {
                     <div className="grid gap-4">
                       <div className="grid gap-2">
                         <Label>Funding Amount Requested</Label>
-                        <Input {...form.register("fundingNeeded")} disabled={isSubmitted} type="number" />
+                        <Input {...form.register("fundingNeeded")} type="number" />
                       </div>
                       <div className="grid gap-2">
                         <Label>Budget Narrative</Label>
                         <p className="text-xs text-muted-foreground">Describe key cost categories: personnel, supplies, indirect costs</p>
-                        <Textarea {...form.register("budgetOverview")} rows={5} disabled={isSubmitted} />
+                        <Textarea {...form.register("budgetOverview")} rows={5} />
                       </div>
                     </div>
                   </section>
@@ -418,19 +390,19 @@ export default function ApplicationWorkspacePage() {
                     <h3 className="text-xl font-semibold border-b pb-2">8. CERTIFICATIONS</h3>
                     <div className="grid gap-4">
                       <div className="flex items-center space-x-2">
-                        <Controller control={form.control} name="hasIRS501c3" render={({ field }) => <Checkbox id="hasIRS501c3" checked={field.value} onCheckedChange={field.onChange} disabled={isSubmitted} />} />
+                        <Controller control={form.control} name="hasIRS501c3" render={({ field }) => <Checkbox id="hasIRS501c3" checked={field.value} onCheckedChange={field.onChange} />} />
                         <label htmlFor="hasIRS501c3" className="text-sm font-medium leading-none">Our organization has IRS 501c3 status</label>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <Controller control={form.control} name="hasBoardOfDirectors" render={({ field }) => <Checkbox id="hasBoardOfDirectors" checked={field.value} onCheckedChange={field.onChange} disabled={isSubmitted} />} />
+                        <Controller control={form.control} name="hasBoardOfDirectors" render={({ field }) => <Checkbox id="hasBoardOfDirectors" checked={field.value} onCheckedChange={field.onChange} />} />
                         <label htmlFor="hasBoardOfDirectors" className="text-sm font-medium leading-none">We have an active board of directors</label>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <Controller control={form.control} name="hasFinancials" render={({ field }) => <Checkbox id="hasFinancials" checked={field.value} onCheckedChange={field.onChange} disabled={isSubmitted} />} />
+                        <Controller control={form.control} name="hasFinancials" render={({ field }) => <Checkbox id="hasFinancials" checked={field.value} onCheckedChange={field.onChange} />} />
                         <label htmlFor="hasFinancials" className="text-sm font-medium leading-none">We have audited financial statements</label>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <Controller control={form.control} name="hasEvalPlan" render={({ field }) => <Checkbox id="hasEvalPlan" checked={field.value} onCheckedChange={field.onChange} disabled={isSubmitted} />} />
+                        <Controller control={form.control} name="hasEvalPlan" render={({ field }) => <Checkbox id="hasEvalPlan" checked={field.value} onCheckedChange={field.onChange} />} />
                         <label htmlFor="hasEvalPlan" className="text-sm font-medium leading-none">We have a formal evaluation plan</label>
                       </div>
                     </div>
@@ -445,11 +417,9 @@ export default function ApplicationWorkspacePage() {
                   </div>
                   
                   <div className="flex justify-end w-1/3">
-                    {!isSubmitted && (
-                      <Button onClick={handleScore} disabled={scoreApp.isPending} className="min-w-[200px]">
-                        {scoreApp.isPending ? "Analyzing application..." : isScored ? "Re-Score Application" : "Submit for Pre-Scoring →"}
-                      </Button>
-                    )}
+                    <Button onClick={handleScore} disabled={scoreApp.isPending} className="min-w-[200px]">
+                      {scoreApp.isPending ? "Analyzing application..." : isScored ? "Re-Score Application" : "Score My Application →"}
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -468,7 +438,6 @@ export default function ApplicationWorkspacePage() {
                   formData={form.getValues() as Record<string, unknown>}
                   grantSynopsis={grant?.synopsis?.synopsisDesc ?? ""}
                   grantTitle={String(grant?.title ?? app?.grantTitle ?? "")}
-                  disabled={isSubmitted}
                 />
               </div>
             </div>
@@ -489,8 +458,8 @@ export default function ApplicationWorkspacePage() {
                     </span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {String(app.aiFeedback.status) === "Nearly Ready to Submit"
-                      ? "Your application looks strong. Complete the final review and proceed to submission."
+                    {String(app.aiFeedback.status) === "Strong Profile"
+                      ? "Your application looks strong. Address any remaining gaps before applying."
                       : String(app.aiFeedback.status) === "Missing Required Documents"
                       ? "Some required items are missing. Fill them in to continue."
                       : String(app.aiFeedback.status) === "Needs Clarification"
@@ -590,7 +559,6 @@ export default function ApplicationWorkspacePage() {
 
                 <div className="flex justify-between pt-4 border-t">
                   <Button variant="outline" onClick={() => setActiveTab("form")}>← Edit Application</Button>
-                  <Button onClick={() => setActiveTab("submit")}>Proceed to Final Submission →</Button>
                 </div>
               </div>
             ) : (
@@ -598,43 +566,6 @@ export default function ApplicationWorkspacePage() {
             )}
           </TabsContent>
 
-          <TabsContent value="submit" className="mt-0">
-            <div className="max-w-3xl mx-auto space-y-8">
-              {isSubmitted ? (
-                <div className="bg-emerald-50 border border-emerald-200 p-12 text-center rounded-xl">
-                  <CheckCircle2Icon className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-                  <h2 className="text-2xl font-bold text-emerald-900 mb-2">Application Submitted</h2>
-                  <p className="text-emerald-700">Submitted {formatDistanceToNow(new Date(app.updatedAt))} ago</p>
-                </div>
-              ) : (
-                <div className="bg-background border rounded-xl shadow-sm overflow-hidden">
-                  <div className="p-6 border-b bg-amber-50/50">
-                    <div className="flex items-center gap-3 text-amber-800 font-semibold mb-2">
-                      <AlertTriangleIcon className="w-5 h-5" /> Warning: Final Submission
-                    </div>
-                    <p className="text-sm text-amber-700">Once submitted, your application cannot be edited. Please ensure all information is final.</p>
-                  </div>
-                  
-                  <div className="p-6 space-y-6">
-                    <h3 className="font-semibold text-lg">Application Summary</h3>
-                    {['projectTitle', 'needStatement', 'fundingNeeded'].map(k => (
-                      <div key={k} className="bg-muted/30 p-4 rounded-md border text-sm">
-                        <span className="font-semibold uppercase text-xs text-muted-foreground block mb-1">{k}</span>
-                        {String(watchedValues[k as keyof FormValues] || 'Not provided')}
-                      </div>
-                    ))}
-                    
-                    <div className="pt-6 flex justify-end gap-4">
-                      <Button variant="outline" onClick={() => setActiveTab("form")}>Go Back</Button>
-                      <Button variant="destructive" className="bg-red-600 hover:bg-red-700 font-bold" onClick={handleSubmit} disabled={submitApp.isPending}>
-                        {submitApp.isPending ? "Submitting..." : "Submit Final Application"}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </TabsContent>
         </Tabs>
       </main>
     </div>
@@ -665,7 +596,7 @@ function FeedbackCard({ feedback }: { feedback: any }) {
  */
 function EvaluationStatusBadge({ status }: { status: string }) {
   const config: Record<string, { bg: string; text: string; border: string }> = {
-    "Nearly Ready to Submit":    { bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200" },
+    "Strong Profile":            { bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200" },
     "More Information Needed":   { bg: "bg-amber-50",   text: "text-amber-800",   border: "border-amber-200"   },
     "Missing Required Documents":{ bg: "bg-red-50",     text: "text-red-800",     border: "border-red-200"     },
     "Needs Clarification":       { bg: "bg-orange-50",  text: "text-orange-800",  border: "border-orange-200"  },

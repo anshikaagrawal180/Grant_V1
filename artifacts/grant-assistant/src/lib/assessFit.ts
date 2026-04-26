@@ -177,7 +177,7 @@ function buildStatus(
   if (clarity < 40)             return "Needs Clarification";
   if (eligibility < 50)         return "Possible Eligibility Issue";
   if (completion >= 75 && clarity >= 60 && eligibility >= 60 && purposeMatch >= 60)
-                                 return "Nearly Ready to Submit";
+                                 return "Strong Profile";
   return "More Information Needed";
 }
 
@@ -286,7 +286,7 @@ function buildChecklist(p: ProfileInput): string[] {
 
 function buildSummary(status: string): string {
   switch (status) {
-    case "Nearly Ready to Submit":
+    case "Strong Profile":
       return "Your profile is strong across most areas. Address the remaining gaps before starting your full application.";
     case "Missing Required Information":
       return "Several key fields are incomplete. Fill in the missing information to receive a more accurate assessment.";

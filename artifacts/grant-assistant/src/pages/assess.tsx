@@ -545,14 +545,14 @@ export default function AssessPage() {
                 </Card>
               )}
 
-              {/* Pre-Submission Checklist */}
+              {/* Application Readiness Checklist */}
               {assessment.checklist && assessment.checklist.length > 0 && (
                 <Card className="shadow-sm border-emerald-300/50 bg-emerald-50/50 dark:bg-emerald-950/20">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-semibold flex items-center gap-2 text-emerald-800 dark:text-emerald-400">
-                      <ListChecksIcon className="h-4 w-4" /> Pre-Submission Checklist
+                      <ListChecksIcon className="h-4 w-4" /> Application Readiness Checklist
                     </CardTitle>
-                    <p className="text-xs text-muted-foreground">Action items to prepare before submitting</p>
+                    <p className="text-xs text-muted-foreground">Action items to prepare before applying</p>
                   </CardHeader>
                   <CardContent className="pt-0">
                     <ul className="space-y-2">
