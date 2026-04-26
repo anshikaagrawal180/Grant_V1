@@ -233,8 +233,8 @@ Be specific and honest. Flag missing information as warnings. Provide actionable
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
+      model: "gpt-4o-mini",
+      max_tokens: 2048,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
@@ -249,8 +249,40 @@ Be specific and honest. Flag missing information as warnings. Provide actionable
 
     res.json(assessment);
   } catch (err) {
-    req.log.error({ err }, "Grant fit assessment failed");
-    res.status(500).json({ error: "Failed to generate fit assessment" });
+    req.log.info({ err }, "Assess: AI unavailable, returning rule-based fallback");
+    // Rule-based fallback assessment
+    const { applicantProfile: p } = parsed.data;
+    const readinessScore =
+      ([p.hasIRS501c3, p.hasBoardOfDirectors, p.hasFinancials, p.hasEvalPlan].filter(Boolean).length / 4) * 100;
+    const hasProfile = p.projectSummary && p.projectSummary.length > 20;
+    const baseScore = Math.round((readinessScore * 0.4) + (hasProfile ? 50 : 30));
+    res.json({
+      overallScore: baseScore,
+      fitLabel: baseScore >= 80 ? "Strong Match" : baseScore >= 60 ? "Good Fit" : baseScore >= 40 ? "Moderate Fit" : "Weak Match",
+      summary: "AI assessment is temporarily unavailable. This preliminary score is based on your readiness checklist and profile completeness. Complete AI assessment will be available when the service is restored.",
+      dimensions: [
+        { label: "Mission Alignment", score: hasProfile ? 60 : 40, explanation: "Based on project summary completeness." },
+        { label: "Eligibility", score: p.hasIRS501c3 ? 75 : 50, explanation: p.hasIRS501c3 ? "501(c)(3) status confirmed." : "501(c)(3) status not confirmed — verify eligibility." },
+        { label: "Project-Grant Fit", score: hasProfile ? 65 : 35, explanation: "Based on project description detail provided." },
+        { label: "Organizational Readiness", score: Math.round(readinessScore), explanation: `${[p.hasIRS501c3, p.hasBoardOfDirectors, p.hasFinancials, p.hasEvalPlan].filter(Boolean).length} of 4 readiness criteria met.` },
+      ],
+      strengths: [
+        ...(p.hasIRS501c3 ? ["IRS 501(c)(3) status confirmed"] : []),
+        ...(p.hasBoardOfDirectors ? ["Active board of directors in place"] : []),
+        ...(p.hasFinancials ? ["Audited financials available"] : []),
+        ...(p.hasEvalPlan ? ["Evaluation plan ready"] : []),
+        ...(hasProfile ? ["Project summary provided"] : []),
+      ].filter(Boolean).slice(0, 4),
+      weaknesses: [
+        ...(!p.hasIRS501c3 ? ["501(c)(3) status not confirmed"] : []),
+        ...(!p.hasBoardOfDirectors ? ["No active board documented"] : []),
+        ...(!p.hasFinancials ? ["Audited financials not available"] : []),
+        ...(!p.hasEvalPlan ? ["Evaluation plan missing"] : []),
+      ].filter(Boolean).slice(0, 4),
+      warnings: [{ severity: "info", message: "Full AI assessment temporarily unavailable. Results are based on profile completeness." }],
+      recommendations: ["Complete all readiness checklist items before applying.", "Ensure your project summary clearly aligns with the grant's stated goals.", "Review the eligibility requirements in the grant solicitation carefully."],
+      checklist: ["Confirm 501(c)(3) or other eligible entity status", "Gather audited financial statements", "Draft a clear project summary aligned to grant goals", "Identify a designated grants manager"],
+    });
   }
 });
 
@@ -325,8 +357,8 @@ Keep the tone professional but accessible. Avoid jargon unless required by the g
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
+      model: "gpt-4o-mini",
+      max_tokens: 2048,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
@@ -344,8 +376,32 @@ Keep the tone professional but accessible. Avoid jargon unless required by the g
 
     res.json(draft);
   } catch (err) {
-    req.log.error({ err }, "Grant draft failed");
-    res.status(500).json({ error: "Failed to generate draft" });
+    req.log.info({ err }, "Draft: AI unavailable, returning template fallback");
+    const { section, applicantProfile: p } = parsed.data;
+
+    const templateContent: Record<string, string> = {
+      project_summary: `[${p.orgName}] proposes to implement [${p.projectTitle ?? "PROJECT TITLE"}] to serve ${p.targetPopulation ?? "[TARGET POPULATION]"} in ${p.geographicFocus ?? "[GEOGRAPHIC AREA]"}.\n\n${p.projectSummary}\n\nThis project directly aligns with the grant's priority areas by [DESCRIBE ALIGNMENT]. Through this initiative, we expect to [DESCRIBE KEY OUTCOMES].\n\n[Add 1-2 sentences on organizational track record here.]`,
+      need_statement: `There is a significant and documented need for [DESCRIBE NEED] in ${p.geographicFocus ?? "[GEOGRAPHIC AREA]"}. ${p.targetPopulation ?? "[TARGET POPULATION]"} face barriers including [LIST KEY BARRIERS].\n\n[Insert local/national data to support the need here.]\n\n${p.orgName} is uniquely positioned to address this need through [DESCRIBE ORGANIZATIONAL STRENGTH].`,
+      goals_and_objectives: `**Goal 1:** [STATE MEASURABLE GOAL]\n- Objective 1.1: By [DATE], [SPECIFIC MEASURABLE ACTION].\n- Objective 1.2: By [DATE], [SPECIFIC MEASURABLE ACTION].\n\n**Goal 2:** [STATE MEASURABLE GOAL]\n- Objective 2.1: By [DATE], [SPECIFIC MEASURABLE ACTION].\n- Objective 2.2: By [DATE], [SPECIFIC MEASURABLE ACTION].`,
+      outcomes: `**Short-Term Outcomes (Year 1):**\n- [OUTCOME 1] — measured by [METRIC]\n- [OUTCOME 2] — measured by [METRIC]\n\n**Long-Term Outcomes:**\n- [OUTCOME] — measured by [METRIC]\n\n**Evaluation Approach:** ${p.hasEvalPlan ? "An evaluation plan is in place." : "[Describe your data collection and evaluation methodology here.]"} Data will be collected through [DESCRIBE METHODS] and reported [QUARTERLY/ANNUALLY].`,
+      budget_justification: `**Personnel:** [ROLE] (X% FTE, $XX,XXX) will [DESCRIBE RESPONSIBILITIES].\n\n**Supplies & Materials:** $[AMOUNT] for [DESCRIBE ITEMS] necessary to implement [ACTIVITY].\n\n**Travel:** $[AMOUNT] for [DESCRIBE TRAVEL PURPOSE].\n\n**Indirect Costs:** [X%] of direct costs ($[AMOUNT]) per our federally negotiated rate.\n\n[Insert actual dollar amounts and adjust categories to match your full budget.]`,
+      organizational_capacity: `${p.orgName} is a ${p.orgType} organization ${p.mission ? `with the mission to ${p.mission}` : "dedicated to [MISSION]"}.\n\n${p.hasIRS501c3 ? "We hold IRS 501(c)(3) tax-exempt status." : "[Describe entity type and tax status.]"} ${p.hasBoardOfDirectors ? "An active board of directors provides governance oversight." : ""} ${p.hasFinancials ? "Audited financial statements are available upon request." : ""}\n\nOur team brings expertise in [DESCRIBE RELEVANT EXPERTISE]. ${p.teamCapacity ?? "[Describe staff qualifications and capacity here.]"}\n\n[Add past grant performance, partnerships, or track record here.]`,
+    };
+
+    const content = templateContent[section] ?? `[Draft content for "${sectionTitle}" — AI drafting temporarily unavailable. Please write this section based on the grant requirements and your organization's profile.]`;
+    const wordCount = content.split(/\s+/).filter(Boolean).length;
+
+    res.json({
+      section,
+      title: sectionTitle,
+      content,
+      wordCount,
+      tips: [
+        "Replace all [PLACEHOLDER] items with your specific data before submitting.",
+        "Review the grant solicitation to ensure language aligns with funder priorities.",
+        "AI-assisted drafting is temporarily unavailable — this template provides a starting structure.",
+      ],
+    });
   }
 });
 
