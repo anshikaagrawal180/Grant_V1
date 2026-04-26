@@ -457,9 +457,9 @@ router.post("/:id/advise", async (req, res) => {
     );
   }
   if (clientFormData) {
-    const others = Object.entries(clientFormData as Record<string, string>)
-      .filter(([k, v]) => k !== section && v?.trim().length > 0)
-      .map(([k, v]) => `${k}: ${v.slice(0, 150)}`)
+    const others = Object.entries(clientFormData as Record<string, unknown>)
+      .filter(([k, v]) => k !== section && typeof v === "string" && v.trim().length > 0)
+      .map(([k, v]) => `${k}: ${(v as string).slice(0, 150)}`)
       .join("\n");
     if (others) formContextParts.push(`Other form sections:\n${others}`);
   }
@@ -484,6 +484,14 @@ ${formContextParts.join("\n\n") || "(No form data provided yet.)"}
 QUESTION:
 ${question || `Please review my current "${section ?? "application"}" section and give me specific, actionable advice grounded in the official application materials.`}`;
 
+  const sourcesPayload = retrieved.map((c) => ({
+    documentId: c.documentId,
+    documentTitle: c.documentTitle,
+    chunkIndex: c.chunkIndex,
+    text: c.text.slice(0, 300),
+    score: c.score,
+  }));
+
   try {
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -496,17 +504,27 @@ ${question || `Please review my current "${section ?? "application"}" section an
 
     res.json({
       advice: completion.choices[0]?.message?.content?.trim() ?? "",
-      sources: retrieved.map((c) => ({
-        documentId: c.documentId,
-        documentTitle: c.documentTitle,
-        chunkIndex: c.chunkIndex,
-        text: c.text.slice(0, 300),
-        score: c.score,
-      })),
+      sources: sourcesPayload,
     });
   } catch (err) {
-    req.log.error({ err }, "Advise failed");
-    res.status(500).json({ error: "Failed to generate advice" });
+    req.log.info({ err }, "Advise: AI unavailable, returning RAG-only fallback");
+
+    let fallback: string;
+    if (retrieved.length > 0) {
+      const excerpts = retrieved
+        .slice(0, 3)
+        .map((c, i) => `**[${i + 1}] ${c.documentTitle}**\n${c.text.slice(0, 400)}`)
+        .join("\n\n");
+      fallback =
+        `Here is what I found in the official application materials that may help answer your question:\n\n${excerpts}\n\n` +
+        `_If you need a more specific answer, please review the program guidelines or contact program staff._`;
+    } else {
+      fallback =
+        "I could not find relevant information in the uploaded application materials for your question. " +
+        "Please review the program guidelines or contact program staff directly.";
+    }
+
+    res.json({ advice: fallback, sources: sourcesPayload });
   }
 });
 
