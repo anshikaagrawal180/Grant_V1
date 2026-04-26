@@ -31,9 +31,10 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LockIcon, SparklesIcon, CheckCircle2Icon, AlertTriangleIcon, InfoIcon, ChevronRightIcon, CheckIcon, UploadIcon, Loader2Icon, XCircleIcon, CheckCircleIcon } from "lucide-react";
+import { LockIcon, SparklesIcon, CheckCircle2Icon, AlertTriangleIcon, InfoIcon, ChevronRightIcon, CheckIcon, Loader2Icon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { parseApplicationFile, type UploadStatus } from "@/lib/parseApplication";
+import { ApplicationUploadPanel } from "@/components/application-upload-panel";
+import type { ParsedApplicationData } from "@/lib/parseApplication";
 
 const formSchema = z.object({
   orgName: z.string().optional(),
@@ -113,11 +114,6 @@ export default function ApplicationWorkspacePage() {
 
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
-  const [uploadStatus, setUploadStatus] = useState<UploadStatus>("idle");
-  const [uploadMessage, setUploadMessage] = useState<string>("");
-  const [fieldsAutoFilled, setFieldsAutoFilled] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   useEffect(() => {
     if (app && initializedForId.current !== app.id) {
       initializedForId.current = app.id;
@@ -187,53 +183,28 @@ export default function ApplicationWorkspacePage() {
     });
   };
 
-  const handleFileUpload = async (file: File) => {
-    setUploadStatus("reading");
-    setUploadMessage("Reading application...");
-    setFieldsAutoFilled(0);
-
-    try {
-      const result = await parseApplicationFile(file);
-
-      if (result.status === "error") {
-        setUploadStatus("error");
-        setUploadMessage(result.message);
-        return;
-      }
-
-      const { data } = result;
-      if (data.orgName)             form.setValue("orgName", data.orgName);
-      if (data.orgType)             form.setValue("orgType", data.orgType);
-      if (data.mission)             form.setValue("mission", data.mission);
-      if (data.projectTitle)        form.setValue("projectTitle", data.projectTitle);
-      if (data.projectSummary)      form.setValue("projectSummary", data.projectSummary);
-      if (data.targetPopulation)    form.setValue("targetPopulation", data.targetPopulation);
-      if (data.geographicFocus)     form.setValue("geographicFocus", data.geographicFocus);
-      if (data.fundingNeeded)       form.setValue("fundingNeeded", data.fundingNeeded);
-      if (data.teamCapacity)        form.setValue("orgBackground", data.teamCapacity);
-      if (data.priorGrantExperience) {
-        const existing = form.getValues("orgBackground");
-        form.setValue("orgBackground", existing
-          ? `${existing}\n\nPrior Grant Experience:\n${data.priorGrantExperience}`
-          : `Prior Grant Experience:\n${data.priorGrantExperience}`
-        );
-      }
-      if (data.hasIRS501c3)         form.setValue("hasIRS501c3", data.hasIRS501c3);
-      if (data.hasBoardOfDirectors) form.setValue("hasBoardOfDirectors", data.hasBoardOfDirectors);
-      if (data.hasFinancials)       form.setValue("hasFinancials", data.hasFinancials);
-      if (data.hasEvalPlan)         form.setValue("hasEvalPlan", data.hasEvalPlan);
-
-      setFieldsAutoFilled(result.fieldsFound);
-      setUploadStatus(result.status);
-      setUploadMessage(result.message);
-    } catch (err: any) {
-      setUploadStatus("error");
-      setUploadMessage(err?.message || "Failed to read the file.");
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = "";
+  const handleAutoFill = (data: ParsedApplicationData) => {
+    if (data.orgName)             form.setValue("orgName", data.orgName);
+    if (data.orgType)             form.setValue("orgType", data.orgType);
+    if (data.mission)             form.setValue("mission", data.mission);
+    if (data.projectTitle)        form.setValue("projectTitle", data.projectTitle);
+    if (data.projectSummary)      form.setValue("projectSummary", data.projectSummary);
+    if (data.targetPopulation)    form.setValue("targetPopulation", data.targetPopulation);
+    if (data.geographicFocus)     form.setValue("geographicFocus", data.geographicFocus);
+    if (data.fundingNeeded)       form.setValue("fundingNeeded", data.fundingNeeded);
+    if (data.teamCapacity)        form.setValue("orgBackground", data.teamCapacity);
+    if (data.priorGrantExperience) {
+      const existing = form.getValues("orgBackground");
+      form.setValue("orgBackground", existing
+        ? `${existing}\n\nPrior Grant Experience:\n${data.priorGrantExperience}`
+        : `Prior Grant Experience:\n${data.priorGrantExperience}`
+      );
     }
+    if (data.hasIRS501c3)         form.setValue("hasIRS501c3", data.hasIRS501c3);
+    if (data.hasBoardOfDirectors) form.setValue("hasBoardOfDirectors", data.hasBoardOfDirectors);
+    if (data.hasFinancials)       form.setValue("hasFinancials", data.hasFinancials);
+    if (data.hasEvalPlan)         form.setValue("hasEvalPlan", data.hasEvalPlan);
   };
-
 
   if (isAppLoading) {
     return (
@@ -323,71 +294,7 @@ export default function ApplicationWorkspacePage() {
                 <form className="space-y-12">
                   {/* ── Upload Application panel ─────────────────────────────── */}
                   {!isSubmitted && (
-                    <div className="p-4 rounded-lg border border-dashed border-muted-foreground/30 bg-muted/10">
-                      <div className="flex items-center justify-between gap-4 flex-wrap">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <UploadIcon className="h-4 w-4 shrink-0 text-primary" />
-                          <span>Have an existing application? Upload it to auto-fill the form.</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".pdf,.docx,.txt"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) handleFileUpload(file);
-                            }}
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={uploadStatus === "reading"}
-                            onClick={() => fileInputRef.current?.click()}
-                            className="shrink-0"
-                          >
-                            {uploadStatus === "reading" ? (
-                              <><Loader2Icon className="h-4 w-4 mr-2 animate-spin" /> Reading application...</>
-                            ) : (
-                              <><UploadIcon className="h-4 w-4 mr-2" /> Upload Application</>
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-
-                      {uploadStatus !== "idle" && uploadStatus !== "reading" && (
-                        <div className={`mt-3 flex items-start gap-2 text-sm rounded-md px-3 py-2 border ${
-                          uploadStatus === "success"
-                            ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/20 dark:border-emerald-800 dark:text-emerald-300"
-                            : uploadStatus === "partial"
-                            ? "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/20 dark:border-amber-800 dark:text-amber-300"
-                            : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/20 dark:border-red-800 dark:text-red-300"
-                        }`}>
-                          {uploadStatus === "success" ? (
-                            <CheckCircleIcon className="h-4 w-4 shrink-0 mt-0.5" />
-                          ) : uploadStatus === "partial" ? (
-                            <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
-                          ) : (
-                            <XCircleIcon className="h-4 w-4 shrink-0 mt-0.5" />
-                          )}
-                          <div>
-                            <p className="font-medium">
-                              {uploadMessage}
-                              {fieldsAutoFilled > 0 && (
-                                <span className="ml-2 text-xs font-normal opacity-75">
-                                  ({fieldsAutoFilled} field{fieldsAutoFilled !== 1 ? "s" : ""} detected)
-                                </span>
-                              )}
-                            </p>
-                            {(uploadStatus === "success" || uploadStatus === "partial") && (
-                              <p className="text-xs mt-0.5 opacity-80">Review the auto-filled fields before submitting.</p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    <ApplicationUploadPanel onAutoFill={handleAutoFill} />
                   )}
                   {/* ── End upload panel ─────────────────────────────────────── */}
 

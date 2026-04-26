@@ -1,9 +1,4 @@
-import * as pdfjsLib from "pdfjs-dist";
-import mammoth from "mammoth";
-
-// Run PDF.js in fake-worker mode (main thread) to avoid worker loading issues
-// in Vite/Replit environments (ReadableStream incompatibilities, etc.).
-pdfjsLib.GlobalWorkerOptions.workerSrc = "";
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface ParsedApplicationData {
   orgName?: string;
@@ -22,26 +17,19 @@ export interface ParsedApplicationData {
   teamCapacity?: string;
 }
 
+export type ParseStatus = "idle" | "reading" | "success" | "partial" | "error";
+
+// Keep UploadStatus as an alias so existing callers don't need to change.
+export type UploadStatus = ParseStatus;
+
+export interface ParseResult {
+  data: ParsedApplicationData;
+  fieldsFound: number;
+  status: ParseStatus;
+  message: string;
+}
+
 // ── Text extraction ───────────────────────────────────────────────────────────
-
-async function extractFromPdf(buffer: ArrayBuffer): Promise<string> {
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
-  const parts: string[] = [];
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const pageText = content.items
-      .map((item: any) => ("str" in item ? item.str : ""))
-      .join(" ");
-    parts.push(pageText);
-  }
-  return parts.join("\n");
-}
-
-async function extractFromDocx(buffer: ArrayBuffer): Promise<string> {
-  const result = await mammoth.extractRawText({ arrayBuffer: buffer });
-  return result.value;
-}
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -52,33 +40,36 @@ function readFileAsText(file: File): Promise<string> {
   });
 }
 
-function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(new Error("Could not read file"));
-    reader.readAsArrayBuffer(file);
-  });
-}
-
-async function extractText(file: File): Promise<string> {
+/**
+ * Extract plain text from a file.
+ *
+ * Currently supports: .txt and any other plain-text format.
+ *
+ * To add PDF support: import pdfjs-dist here and handle ext === "pdf".
+ * To add DOCX support: import mammoth here and handle ext === "docx".
+ */
+async function extractTextFromFile(file: File): Promise<string> {
   const ext = file.name.split(".").pop()?.toLowerCase();
 
+  // PDF — not yet implemented; fail gracefully so the form stays usable.
   if (ext === "pdf") {
-    const buf = await readFileAsArrayBuffer(file);
-    return extractFromPdf(buf);
+    throw new Error(
+      "PDF upload is not yet supported. Save your document as a .txt file or paste the text below."
+    );
   }
 
+  // DOCX — not yet implemented; fail gracefully so the form stays usable.
   if (ext === "docx") {
-    const buf = await readFileAsArrayBuffer(file);
-    return extractFromDocx(buf);
+    throw new Error(
+      "Word (.docx) upload is not yet supported. Save your document as a .txt file or paste the text below."
+    );
   }
 
-  // TXT or any other extension — read as plain text
+  // TXT and any other readable text format.
   return readFileAsText(file);
 }
 
-// ── Field parsing ─────────────────────────────────────────────────────────────
+// ── Field mapping ─────────────────────────────────────────────────────────────
 
 function extractAfterLabel(text: string, patterns: string[]): string | undefined {
   for (const pat of patterns) {
@@ -125,6 +116,10 @@ function detectBoolean(text: string, patterns: string[]): boolean | undefined {
   return undefined;
 }
 
+/**
+ * Map raw text to application fields using regex heuristics.
+ * This is the core parsing function — source of truth for field extraction.
+ */
 export function parseApplicationText(text: string): ParsedApplicationData {
   const result: ParsedApplicationData = {};
 
@@ -237,32 +232,11 @@ export function parseApplicationText(text: string): ParsedApplicationData {
   ) as ParsedApplicationData;
 }
 
-// ── Public API ────────────────────────────────────────────────────────────────
-
-export type UploadStatus = "idle" | "reading" | "success" | "partial" | "error";
-
-export interface ParseResult {
-  data: ParsedApplicationData;
-  fieldsFound: number;
-  status: UploadStatus;
-  message: string;
-}
+// ── Result builder ────────────────────────────────────────────────────────────
 
 const TOTAL_FIELDS = 14;
 
-export async function parseApplicationFile(file: File): Promise<ParseResult> {
-  const text = await extractText(file);
-
-  if (!text || text.trim().length < 20) {
-    return {
-      data: {},
-      fieldsFound: 0,
-      status: "error",
-      message: "Could not read any text from the uploaded file.",
-    };
-  }
-
-  const data = parseApplicationText(text);
+function buildParseResult(data: ParsedApplicationData): ParseResult {
   const fieldsFound = Object.keys(data).length;
 
   if (fieldsFound === 0) {
@@ -270,21 +244,58 @@ export async function parseApplicationFile(file: File): Promise<ParseResult> {
       data,
       fieldsFound,
       status: "error",
-      message: "No recognizable fields were detected in the document.",
+      message: "No recognizable fields were found in the text.",
     };
   }
 
-  const requiredFields = ["orgName", "projectTitle", "projectSummary"] as const;
-  const coreFound = requiredFields.filter((f) => !!data[f]).length;
+  const coreFields = ["orgName", "projectTitle", "projectSummary"] as const;
+  const coreFound = coreFields.filter((f) => !!data[f]).length;
 
-  if (coreFound === requiredFields.length) {
-    return { data, fieldsFound, status: "success", message: "Fields auto-filled from document" };
+  if (coreFound === coreFields.length) {
+    return {
+      data,
+      fieldsFound,
+      status: "success",
+      message: "Fields auto-filled from your application",
+    };
   }
 
   return {
     data,
     fieldsFound,
     status: "partial",
-    message: `Some fields could not be detected (${fieldsFound} of ${TOTAL_FIELDS} filled).`,
+    message: `Partially filled (${fieldsFound} of ${TOTAL_FIELDS} fields detected).`,
   };
+}
+
+// ── Public API ────────────────────────────────────────────────────────────────
+
+/** Parse a TXT file uploaded by the user. */
+export async function parseApplicationFile(file: File): Promise<ParseResult> {
+  const text = await extractTextFromFile(file);
+
+  if (!text || text.trim().length < 20) {
+    return {
+      data: {},
+      fieldsFound: 0,
+      status: "error",
+      message: "The file appears to be empty or contains no readable text.",
+    };
+  }
+
+  return buildParseResult(parseApplicationText(text));
+}
+
+/** Parse text pasted directly by the user. */
+export function parseApplicationPastedText(text: string): ParseResult {
+  if (!text || text.trim().length < 20) {
+    return {
+      data: {},
+      fieldsFound: 0,
+      status: "error",
+      message: "Please paste at least a few lines of your application text.",
+    };
+  }
+
+  return buildParseResult(parseApplicationText(text));
 }
