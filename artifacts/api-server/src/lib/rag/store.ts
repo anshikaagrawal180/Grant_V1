@@ -173,14 +173,25 @@ class RagStore {
     return dot / (Math.sqrt(normA) * Math.sqrt(normB));
   }
 
-  search(query: string, topK = 4): RetrievedChunk[] {
+  /**
+   * Search for the top-K most relevant chunks for a given query.
+   * @param documentIds Optional allow-list of document IDs. When provided,
+   *   only chunks belonging to those documents are searched.
+   */
+  search(query: string, topK = 4, documentIds?: string[]): RetrievedChunk[] {
     if (this.chunks.length === 0) return [];
     const tokens = tokenize(query);
     if (tokens.length === 0) return [];
 
     const queryVec = this.vectorFor(termFrequency(tokens));
 
-    const scored = this.chunks.map((chunk) => {
+    const candidates = documentIds && documentIds.length > 0
+      ? this.chunks.filter((c) => documentIds.includes(c.documentId))
+      : this.chunks;
+
+    if (candidates.length === 0) return [];
+
+    const scored = candidates.map((chunk) => {
       const chunkVec = this.vectorFor(chunk.termFreq);
       return {
         chunk,
