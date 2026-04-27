@@ -94,22 +94,163 @@ function isProgramSpecificQuestion(question: string): boolean {
   );
 }
 
-const CLARIFICATION_ANSWER =
-  `I have detailed information on the following grant programs:\n\n` +
-  GRANTS.map((g, i) => `${i + 1}. **${g.label}**`).join("\n") +
-  `\n\nWhich grant are you asking about? Once you let me know, I'll pull the relevant details directly from that program's guidelines.\n\n` +
-  `_If your question is about general grant writing (eligibility concepts, budget templates, SMART objectives, etc.), just ask and I'll answer from our general knowledge base._`;
+// ── Intent classification ─────────────────────────────────────────────────────
+
+type Intent = "factual" | "eligibility" | "process" | "general";
+
+function classifyIntent(question: string): Intent {
+  const q = question.toLowerCase();
+
+  if (
+    /\b(am i eligible|can i apply|do i qualify|who can apply|who is eligible|who qualifies|what types? of organ|eligible organ|non.?profit|501\(c\)|minimum requirement|maximum requirement|requirement to apply|restrict|can (for.?profit|nonprof|501)|does my organ)\b/.test(
+      q,
+    )
+  ) {
+    return "eligibility";
+  }
+
+  if (
+    /\b(how do i (apply|submit|upload|register|get started|log in)|how to apply|steps to apply|application process|walk me through|what do i (need to|have to) (do|submit|provide)|how does the (process|application)|what are the steps|when (should|do) i (apply|submit))\b/.test(
+      q,
+    )
+  ) {
+    return "process";
+  }
+
+  if (
+    /\b(deadline|due date|when is|when does|how much|what is the (amount|award|funding)|award amount|funding amount|how do i contact|contact information|who do i contact|what (is the )?(phone|email|address|website)|where is|portal.?id|grant.?id|where can i find|what is the url)\b/.test(
+      q,
+    )
+  ) {
+    return "factual";
+  }
+
+  return "general";
+}
 
 // ── System prompt ─────────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are a precise, concise grant-application assistant. Your only knowledge source is the retrieved context chunks provided below — you must never draw on general training knowledge to answer a question.
+const SYSTEM_PROMPT = `You are a helpful, knowledgeable grant application advisor. You help applicants understand grant requirements, eligibility, and processes based on official grant guidelines.
 
-Rules:
-1. Answer ONLY from the provided context. If the answer is not in the context, say so clearly.
-2. Cite every factual claim inline as [Source N], matching the numbered context block.
-3. Use bullet points or short paragraphs for clarity.
-4. Never invent amounts, dates, requirements, or contacts.
-5. If the context is insufficient, end with the relevant contact information so the user can get a definitive answer.`;
+CRITICAL — GROUNDING RULE:
+You may ONLY use information from the grant guidelines provided in the context. Never draw on training knowledge to state specific facts. If the context does not contain enough information to fully answer the question, say so honestly and direct the applicant to the contact listed.
+
+HOW TO RESPOND:
+- Match your answer length and format to the question:
+  • Simple factual questions (deadlines, amounts, contacts): answer directly in 1–3 sentences — no headers needed
+  • Eligibility questions: clearly state who qualifies and any key restrictions or exceptions, use a brief list if multiple criteria apply
+  • Process questions: use numbered steps in logical order
+  • Complex questions: use brief headers or bullets only when it genuinely helps clarity, not by default
+- Write like a knowledgeable advisor talking to an applicant — direct, clear, and precise
+- When stating key facts (dates, dollar amounts, eligibility rules), attribute them naturally in the sentence: "The guidelines require…", "Section 2.2 states…", "According to the program guidelines…"
+- Do NOT use mechanical citation brackets like [Source 1] — cite naturally within the text
+- Synthesize across the provided sections — don't just paste source text verbatim
+- Avoid filler phrases like "Great question!", "Certainly!", or "I hope this helps" — get straight to the answer
+- Do not repeat the user's question back to them
+- Only append contact information at the end if the applicant genuinely needs to follow up for something not covered in the guidelines`;
+
+// ── Context and prompt builders ───────────────────────────────────────────────
+
+interface SourceItem {
+  documentId: string;
+  documentTitle: string;
+  chunkIndex: number;
+  text: string;
+  score: number;
+  sectionHint?: string;
+  scoreType?: string;
+}
+
+function buildContextBlock(sources: SourceItem[], grantLabel: string | null): string {
+  const lines: string[] = [];
+
+  if (grantLabel) {
+    lines.push(`Program: ${grantLabel}\n`);
+  }
+
+  lines.push("Relevant sections from the program guidelines:");
+
+  let lastSection = "";
+  for (const c of sources) {
+    const section = c.sectionHint?.trim() ?? "";
+    if (section && section !== lastSection) {
+      lines.push(`\n--- ${section} ---`);
+      lastSection = section;
+    } else if (!section) {
+      lines.push("");
+    }
+    lines.push(c.text.trim());
+  }
+
+  return lines.join("\n");
+}
+
+const INTENT_HINTS: Record<Intent, string> = {
+  factual:
+    "\n\n[Answering style: This is a straightforward factual question. Answer directly and concisely — 1 to 3 sentences is ideal unless the answer genuinely requires more detail.]",
+  eligibility:
+    "\n\n[Answering style: The applicant is asking about eligibility. Be specific about who qualifies and who doesn't. Mention key restrictions, exceptions, or conditions that apply. A brief list works well if there are multiple criteria.]",
+  process:
+    "\n\n[Answering style: The applicant wants to understand a process or steps. Give clear, numbered guidance in logical order. Be practical — what does the applicant actually need to do?]",
+  general: "",
+};
+
+function buildUserPrompt(
+  question: string,
+  contextBlock: string,
+  intent: Intent,
+): string {
+  return `${contextBlock}\n\nQuestion: ${question}${INTENT_HINTS[intent]}`;
+}
+
+// ── Clarification message ─────────────────────────────────────────────────────
+
+const CLARIFICATION_ANSWER =
+  `I have detailed guidelines for the following grant programs:\n\n` +
+  GRANTS.map((g, i) => `${i + 1}. **${g.label}**`).join("\n") +
+  `\n\nWhich grant are you asking about? Once you let me know, I'll pull the specific details directly from that program's guidelines.\n\n` +
+  `_If you have a general question about grant writing — eligibility concepts, budget templates, SMART objectives, etc. — just ask and I'll answer from our general knowledge base._`;
+
+// ── Fallback answer builder (when AI generation fails) ────────────────────────
+
+function buildFallbackAnswer(
+  sources: SourceItem[],
+  grantLabel: string | null,
+  grantContact: string | null,
+): string {
+  if (sources.length === 0) {
+    const contact = grantContact
+      ? `Please contact the program directly for assistance:\n\n${grantContact}`
+      : `Please reach out to the relevant program:\n\n${ALL_CONTACT_INFO}`;
+    return `I couldn't find a reliable answer in the guidelines for that question.\n\n${contact}`;
+  }
+
+  const intro = grantLabel
+    ? `Here's what the ${grantLabel} guidelines say about this:`
+    : `Here's what I found in the guidelines:`;
+
+  const grouped = new Map<string, string[]>();
+  for (const c of sources.slice(0, 4)) {
+    const key = c.sectionHint?.trim() || "General";
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key)!.push(c.text.replace(/\s+/g, " ").trim().slice(0, 450));
+  }
+
+  const parts: string[] = [intro];
+  for (const [section, texts] of grouped) {
+    if (section !== "General") {
+      parts.push(`\n**${section}**\n${texts.join(" ")}`);
+    } else {
+      parts.push(`\n${texts.join(" ")}`);
+    }
+  }
+
+  if (grantContact) {
+    parts.push(`\n---\nFor further assistance, contact the program directly:\n\n${grantContact}`);
+  }
+
+  return parts.join("\n");
+}
 
 // ── Route handlers ────────────────────────────────────────────────────────────
 
@@ -216,26 +357,15 @@ router.post("/ask", async (req, res) => {
   // 1. Detect which grant the user is asking about.
   const matchedGrant = detectGrant(question);
 
-  // 2. If no specific grant is mentioned and the question looks program-specific,
-  //    return a clarification prompt instead of guessing.
-  if (!matchedGrant && isProgramSpecificQuestion(question)) {
-    res.json({ answer: CLARIFICATION_ANSWER, sources: [] });
-    return;
-  }
+  // 3. Classify the intent to guide answer format.
+  const intent = classifyIntent(question);
 
-  // 3. Retrieve relevant chunks:
+  // 4. Retrieve relevant chunks:
   //    - Named grant → vector store (PDF) scoped to that document
-  //    - General question → fallback to seed knowledge (TF-IDF store)
-  let sourcesPayload: Array<{
-    documentId: string;
-    documentTitle: string;
-    chunkIndex: number;
-    text: string;
-    score: number;
-    sectionHint?: string;
-    scoreType?: string;
-  }>;
-
+  //    - No grant named → try general knowledge base (ragStore) first;
+  //      if it has no useful results AND the question looks program-specific,
+  //      ask for clarification so the user can name the grant.
+  let sourcesPayload: SourceItem[];
   let retrieved;
 
   if (matchedGrant) {
@@ -253,8 +383,17 @@ router.post("/ask", async (req, res) => {
       scoreType: c.scoreType,
     }));
   } else {
-    // General knowledge query → use legacy TF-IDF store (seed docs)
     const tfRetrieved = ragStore.search(question, 5);
+
+    // If the general knowledge base has nothing useful and the question looks
+    // program-specific (deadline, funding amount, eligibility, etc.), the
+    // applicant probably meant to ask about a specific grant — ask them to
+    // name it rather than guessing.
+    if (tfRetrieved.length === 0 && isProgramSpecificQuestion(question)) {
+      res.json({ answer: CLARIFICATION_ANSWER, sources: [] });
+      return;
+    }
+
     sourcesPayload = tfRetrieved.map((c) => ({
       documentId: c.documentId,
       documentTitle: c.documentTitle,
@@ -265,53 +404,38 @@ router.post("/ask", async (req, res) => {
     retrieved = tfRetrieved;
   }
 
-  // 4. Build the grounded context prompt.
-  const contextBlock = sourcesPayload
-    .map(
-      (c, i) =>
-        `[Source ${i + 1}] ${c.documentTitle}${
-          c.sectionHint ? ` — ${c.sectionHint}` : ""
-        } (chunk ${c.chunkIndex + 1})\n${c.text}`,
-    )
-    .join("\n\n");
-
-  // 5. Decide response path.
+  // 5. Handle zero-results case.
   if (sourcesPayload.length === 0) {
-    const contactBlock = matchedGrant
-      ? `For assistance, please contact the program directly:\n\n${matchedGrant.contact}`
-      : `Please reach out to the relevant program directly:\n\n${ALL_CONTACT_INFO}`;
-
+    const contact = matchedGrant ? matchedGrant.contact : null;
     res.json({
-      answer: `I could not find a reliable answer in the knowledge base for that question.\n\n${contactBlock}`,
+      answer: buildFallbackAnswer([], matchedGrant?.label ?? null, contact),
       sources: [],
     });
     return;
   }
 
-  const userPrompt = `Question: ${question}\n\nContext:\n${contextBlock}`;
+  // 6. Build a natural, section-grouped context block.
+  const contextBlock = buildContextBlock(
+    sourcesPayload,
+    matchedGrant?.label ?? null,
+  );
+
+  // 7. Compose the intent-aware user prompt.
+  const userPrompt = buildUserPrompt(question, contextBlock, intent);
 
   try {
-    // 6. Generate the answer using Gemini, grounded on retrieved context.
+    // 8. Generate a synthesized, grounded answer with Gemini.
     const answer = await generateText(SYSTEM_PROMPT, userPrompt);
     res.json({ answer, sources: sourcesPayload });
   } catch (err) {
-    req.log.info({ err }, "Ask: AI unavailable — returning formatted RAG fallback");
-
-    // Fallback: return the most relevant chunks as a readable answer
-    const excerpts = sourcesPayload
-      .slice(0, 3)
-      .map(
-        (c, i) =>
-          `**[${i + 1}] ${c.documentTitle}${c.sectionHint ? ` — ${c.sectionHint}` : ""}**\n${c.text.slice(0, 600)}`,
-      )
-      .join("\n\n---\n\n");
-
-    const contactNote = matchedGrant
-      ? `\n\n_For questions not covered above, contact the program directly:_\n\n${matchedGrant.contact}`
-      : `\n\n_For a more detailed answer, contact the relevant program:_\n\n${ALL_CONTACT_INFO}`;
+    req.log.info({ err }, "Ask: AI unavailable — returning structured RAG fallback");
 
     res.json({
-      answer: `Here is the most relevant information I found:\n\n${excerpts}${contactNote}`,
+      answer: buildFallbackAnswer(
+        sourcesPayload,
+        matchedGrant?.label ?? null,
+        matchedGrant?.contact ?? null,
+      ),
       sources: sourcesPayload,
     });
   }

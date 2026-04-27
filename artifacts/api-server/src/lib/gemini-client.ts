@@ -14,7 +14,10 @@ function getClient(): GoogleGenAI {
     );
   }
 
-  _client = new GoogleGenAI({ apiKey, httpOptions: { baseUrl: baseURL } });
+  _client = new GoogleGenAI({
+    apiKey,
+    httpOptions: { apiVersion: "", baseUrl: baseURL },
+  });
   return _client;
 }
 

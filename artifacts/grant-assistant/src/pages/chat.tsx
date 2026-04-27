@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Link } from "wouter";
 import { 
   useAskGrantQuestion, 
@@ -15,7 +17,6 @@ import {
   AccordionTrigger, 
   AccordionContent 
 } from "@/components/ui/accordion";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SendIcon, BookOpenIcon, SparklesIcon, FileTextIcon, MicIcon, MicOffIcon, SquareIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -53,7 +54,6 @@ export default function Chat() {
 
   const askMutation = useAskGrantQuestion();
 
-  // Auto-scroll to bottom when messages change
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -155,8 +155,6 @@ export default function Chat() {
 
   return (
     <div className="flex flex-col h-[calc(100dvh-56px)] max-w-3xl mx-auto bg-background shadow-xl">
-      {/* Header Removed for Global Nav */}
-
       {/* Main Chat Area */}
       <div 
         ref={scrollRef}
@@ -197,19 +195,32 @@ export default function Chat() {
                 className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"} animate-in slide-in-from-bottom-2 fade-in duration-300`}
               >
                 <div className={`max-w-[90%] md:max-w-[80%] rounded-2xl px-5 py-4 ${
-                  msg.role === "user" 
-                    ? "bg-blue-600 text-white shadow-md rounded-br-sm" 
-                    : "bg-blue-600 text-white shadow-sm rounded-bl-sm"
+                  msg.role === "user"
+                    ? "bg-blue-600 text-white shadow-md rounded-br-sm"
+                    : "bg-muted/70 text-foreground shadow-sm rounded-bl-sm border border-border/50"
                 }`}>
                   {msg.pending ? (
-                    <div className="flex items-center gap-2 text-white h-6">
+                    <div className="flex items-center gap-2 h-6">
                       <div className="w-2 h-2 rounded-full bg-current animate-bounce [animation-delay:-0.3s]" />
                       <div className="w-2 h-2 rounded-full bg-current animate-bounce [animation-delay:-0.15s]" />
                       <div className="w-2 h-2 rounded-full bg-current animate-bounce" />
                     </div>
+                  ) : msg.role === "user" ? (
+                    <p className="text-sm leading-relaxed break-words">{msg.content}</p>
                   ) : (
-                    <div className="prose prose-sm prose-invert max-w-none break-words leading-relaxed whitespace-pre-wrap">
-                      {msg.content}
+                    <div className="prose prose-sm max-w-none break-words leading-relaxed
+                      prose-p:my-1 prose-p:leading-relaxed
+                      prose-headings:font-semibold prose-headings:mt-3 prose-headings:mb-1
+                      prose-ul:my-1 prose-ul:pl-4
+                      prose-ol:my-1 prose-ol:pl-4
+                      prose-li:my-0.5
+                      prose-strong:font-semibold
+                      prose-hr:my-3 prose-hr:border-border
+                      prose-code:text-xs prose-code:bg-background prose-code:px-1 prose-code:rounded
+                    ">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {msg.content}
+                      </ReactMarkdown>
                     </div>
                   )}
                 </div>

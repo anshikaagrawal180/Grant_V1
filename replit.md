@@ -91,7 +91,17 @@ Generated hooks in `lib/api-client-react/src/generated/api.ts`:
 1. `pdf-loader.ts` parses 3 PDFs from `attached_assets/` via `pdf-parse/lib/pdf-parse.js`
 2. `chunker.ts` cleans (strips TOC, portal chrome, page headers) and splits into paragraph-aware chunks (~1 400 chars, section-header-anchored)
 3. `vector-store.ts` indexes chunks with Gemini embeddings (or BM25 if unavailable); persists JSON cache
-4. `grants.ts` `/ask` route: detects which grant document the query targets, retrieves top-5 chunks from the right store, grounds Gemini text generation on the context
+4. `grants.ts` `/ask` route: detects grant, classifies intent, retrieves top-5 chunks, builds natural context block, generates grounded answer with Gemini
+
+### Chat assistant intelligence upgrades
+- **Intent classification**: `classifyIntent()` maps each question to `factual | eligibility | process | general`; each intent type gets a tailored instruction hint in the user prompt
+- **Conversational system prompt**: No mechanical `[Source N]` on every claim; AI synthesizes, cites naturally inline ("The guidelines require…"), adapts format to question type
+- **Natural context framing**: Context block is grouped by section hint with `--- Section ---` headers instead of generic `[Source 1]` labels
+- **Smarter routing**: General knowledge questions route to ragStore first; only escalate to clarification if ragStore also returns nothing AND question looks program-specific
+- **Structured fallback**: When Gemini is unavailable, compose readable section-grouped prose instead of raw chunk dumps
+- **Gemini API fix**: `apiVersion: ""` added to `GoogleGenAI` client — prevents the SDK from prepending `/v1beta/` which the Replit proxy doesn't support
+- **Markdown rendering**: Frontend uses `react-markdown` + `remark-gfm` so AI output (bold, bullets, numbered steps) renders correctly
+- **Bubble distinction**: User = blue, assistant = muted/card background — clearly distinguishable
 
 ### Key bug fixes (RAG refactor)
 - **TOC poisoning**: section-header-aware split + TOC strip; header-only chunks discarded
