@@ -7,8 +7,13 @@ import applicationsRouter from "./applications";
 import reviewerRouter from "./reviewer";
 import notificationsRouter from "./notifications";
 import { loadSeedKnowledgeBase } from "../lib/rag/knowledge-base";
+import { loadPdfDocuments } from "../lib/pdf-loader";
 
 loadSeedKnowledgeBase();
+
+loadPdfDocuments().catch((err) => {
+  console.error("[startup] Failed to load PDF documents into RAG store:", err);
+});
 
 const router: IRouter = Router();
 
