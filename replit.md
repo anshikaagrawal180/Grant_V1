@@ -17,7 +17,7 @@ pnpm workspace monorepo using TypeScript. Contains two primary artifacts:
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec at `lib/api-spec/openapi.yaml`)
 - **Build**: esbuild (CJS bundle)
-- **AI**: OpenAI via Replit AI Integrations proxy (`AI_INTEGRATIONS_OPENAI_BASE_URL` + `AI_INTEGRATIONS_OPENAI_API_KEY`)
+- **AI**: Gemini via Replit AI Integrations proxy (`AI_INTEGRATIONS_GEMINI_BASE_URL` + `AI_INTEGRATIONS_GEMINI_API_KEY`); embedding uses `text-embedding-004` (falls back to BM25 if unavailable)
 - **Forms**: react-hook-form + zod resolver
 - **Date utilities**: date-fns
 
@@ -80,6 +80,30 @@ Generated hooks in `lib/api-client-react/src/generated/api.ts`:
 - `useDeleteApplication`, `useAdviseApplication`
 - `useSearchGrantsGov`, `useGetGrantOpportunity`
 - Query key helpers: `getListApplicationsQueryKey`, `getGetApplicationQueryKey`
+
+## RAG Architecture (PDF-backed Grant Assistant)
+
+### Two-store design
+- **`vectorStore`** (`lib/rag/vector-store.ts`) — PDF grant documents, Gemini embeddings + BM25 fallback, persistent cache at `data/vector-cache.json`
+- **`ragStore`** (`lib/rag/store.ts`) — Seed knowledge base (general grant writing topics), TF-IDF only; used by `applications.ts` scoring
+
+### PDF pipeline
+1. `pdf-loader.ts` parses 3 PDFs from `attached_assets/` via `pdf-parse/lib/pdf-parse.js`
+2. `chunker.ts` cleans (strips TOC, portal chrome, page headers) and splits into paragraph-aware chunks (~1 400 chars, section-header-anchored)
+3. `vector-store.ts` indexes chunks with Gemini embeddings (or BM25 if unavailable); persists JSON cache
+4. `grants.ts` `/ask` route: detects which grant document the query targets, retrieves top-5 chunks from the right store, grounds Gemini text generation on the context
+
+### Key bug fixes (RAG refactor)
+- **TOC poisoning**: section-header-aware split + TOC strip; header-only chunks discarded
+- **Overlap contamination**: `overlap=0` + fixed `slice(-0)` JavaScript footgun
+- **BM25 N mismatch**: IDF uses full corpus size (`this.chunks.length`), not filtered candidate count
+- **Section-label propagation**: `sectionHint` prepended to BM25 index text so "eligibility" flows into all sub-chunks of that section
+- **Debug endpoints**: `GET /api/grants/debug/chunks/:docId`, `POST /api/grants/debug/retrieve`
+
+### Grant documents
+- `pdf_general_operating_support` — CA Arts Council General Operating Support
+- `pdf_wildfire_prevention` — San Gabriel & Lower LA Rivers Conservancy Wildfire Prevention
+- `pdf_sj_operating_grant` — San José Office of Cultural Affairs Operating Grant 2026-2027
 
 ## AI Scoring Rubric
 

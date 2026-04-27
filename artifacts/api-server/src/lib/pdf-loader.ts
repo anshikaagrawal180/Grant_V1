@@ -1,22 +1,20 @@
 /**
  * PDF loader: extracts text from the grant PDF files in attached_assets/
- * and seeds them into the RAG store at server startup.
+ * and seeds them into the vector store at server startup.
  *
  * The PDFs live at the workspace root two levels above the package directory
  * (workspace/attached_assets/). process.cwd() resolves to artifacts/api-server/
  * when the server is started by pnpm, so ../../attached_assets is correct.
+ *
+ * Text cleaning and paragraph-aware chunking are handled by the chunker module.
+ * Embedding generation (Gemini text-embedding-004) is handled by the embedder.
  */
 
 import path from "path";
 import fs from "fs";
-// Import the internal module directly to avoid the pdf-parse v1 bug where
-// the package entrypoint unconditionally reads a test file at require() time.
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
-import { ragStore } from "./rag/store";
+import { vectorStore } from "./rag/vector-store";
 
-// The bundle lands at dist/index.mjs inside artifacts/api-server/.
-// process.cwd() is set to the package directory (artifacts/api-server/)
-// by pnpm when running scripts, so two levels up reaches the workspace root.
 const ASSETS_DIR = path.resolve(process.cwd(), "..", "..", "attached_assets");
 
 interface PdfSeedEntry {
@@ -59,19 +57,16 @@ export async function loadPdfDocuments(): Promise<void> {
     try {
       const buffer = fs.readFileSync(filePath);
       const data = await pdfParse(buffer);
-      const text = data.text.replace(/\r\n/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
 
-      if (text.length < 50) {
+      if ((data.text ?? "").trim().length < 50) {
         console.warn(
           `[pdf-loader] Extracted text too short for ${entry.filename}, skipping`,
         );
         continue;
       }
 
-      ragStore.addDocument(entry.title, text, { id: entry.docId });
-      console.log(
-        `[pdf-loader] Loaded "${entry.title}" — ${data.numpages} pages, ${text.length} chars`,
-      );
+      // vector-store handles cleaning + chunking + embedding internally
+      await vectorStore.addDocument(entry.title, data.text, { id: entry.docId });
     } catch (err) {
       console.error(`[pdf-loader] Failed to parse ${entry.filename}:`, err);
     }

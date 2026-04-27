@@ -4,6 +4,7 @@ import {
   UploadGrantDocumentBody,
 } from "@workspace/api-zod";
 import { ragStore } from "../lib/rag/store";
+import { vectorStore } from "../lib/rag/vector-store";
 import {
   SUGGESTED_QUESTIONS,
   getSeedTopics,
@@ -43,7 +44,8 @@ const GRANTS: GrantEntry[] = [
   },
   {
     docId: "pdf_wildfire_prevention",
-    label: "Wildfire Prevention Grant Program — San Gabriel & Lower LA Rivers Conservancy (RMC)",
+    label:
+      "Wildfire Prevention Grant Program — San Gabriel & Lower LA Rivers Conservancy (RMC)",
     keywords: [
       /wildfire/i,
       /wild\s+fire/i,
@@ -77,10 +79,8 @@ const GRANTS: GrantEntry[] = [
   },
 ];
 
-/**
- * Returns the matching GrantEntry if the question clearly references exactly
- * one of the known grant programs, or null if none / multiple match.
- */
+const ALL_CONTACT_INFO = GRANTS.map((g) => `- ${g.contact}`).join("\n\n");
+
 function detectGrant(question: string): GrantEntry | null {
   const matches = GRANTS.filter((g) =>
     g.keywords.some((re) => re.test(question)),
@@ -88,10 +88,6 @@ function detectGrant(question: string): GrantEntry | null {
   return matches.length === 1 ? matches[0]! : null;
 }
 
-/**
- * Returns true if the question appears to be asking about a specific grant
- * program's details rather than general grant-writing guidance.
- */
 function isProgramSpecificQuestion(question: string): boolean {
   return /\b(deadline|due date|apply|application|eligible|eligibility|funding amount|how much|award amount|period of performance|match|matching|contact|who can apply|requirements|restrictions|priorities|submit|portal\s+id|open|close|start date|end date|cycle)\b/i.test(
     question,
@@ -104,34 +100,37 @@ const CLARIFICATION_ANSWER =
   `\n\nWhich grant are you asking about? Once you let me know, I'll pull the relevant details directly from that program's guidelines.\n\n` +
   `_If your question is about general grant writing (eligibility concepts, budget templates, SMART objectives, etc.), just ask and I'll answer from our general knowledge base._`;
 
-const CONTACT_INFO = GRANTS.map((g) => `- ${g.contact}`).join("\n\n");
+// ── System prompt ─────────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are a knowledgeable, concise grant-application assistant. Your job is to help organizations and applicants understand grant requirements, eligibility, deadlines, and processes.
+const SYSTEM_PROMPT = `You are a precise, concise grant-application assistant. Your only knowledge source is the retrieved context chunks provided below — you must never draw on general training knowledge to answer a question.
 
-You answer questions using ONLY the context provided below. Do not invent information or draw on knowledge outside the provided context.
-
-Formatting rules:
-- Use short paragraphs or bullet points when helpful.
-- Cite sources inline as [Source 1], [Source 2], etc., matching the numbered context blocks.
-
-When the context does not contain a complete answer:
-- Acknowledge clearly that you do not have that information in the knowledge base.
-- Then offer the relevant contact information so the user can get a definitive answer directly from the program:
-
-${CONTACT_INFO}`;
+Rules:
+1. Answer ONLY from the provided context. If the answer is not in the context, say so clearly.
+2. Cite every factual claim inline as [Source N], matching the numbered context block.
+3. Use bullet points or short paragraphs for clarity.
+4. Never invent amounts, dates, requirements, or contacts.
+5. If the context is insufficient, end with the relevant contact information so the user can get a definitive answer.`;
 
 // ── Route handlers ────────────────────────────────────────────────────────────
 
 router.get("/documents", (_req, res) => {
-  const docs = ragStore.listDocuments().map((d) => ({
+  const vDocs = vectorStore.listDocuments().map((d) => ({
+    id: d.id,
+    title: d.title,
+    chunkCount: d.chunkCount,
+    createdAt: d.createdAt,
+    source: "vector-store",
+  }));
+  const rDocs = ragStore.listDocuments().map((d) => ({
     id: d.id,
     title: d.title,
     chunkCount: ragStore.documentChunkCount(d.id),
     charCount: d.text.length,
     createdAt: d.createdAt,
     preview: previewOf(d.text),
+    source: "tfidf-store",
   }));
-  res.json(docs);
+  res.json([...vDocs, ...rDocs]);
 });
 
 router.post("/documents", (req, res) => {
@@ -154,9 +153,15 @@ router.post("/documents", (req, res) => {
 
 router.get("/stats", (_req, res) => {
   res.json({
-    documentCount: ragStore.listDocuments().length,
-    chunkCount: ragStore.totalChunks(),
-    topicCount: getSeedTopics().length,
+    vectorStore: {
+      documentCount: vectorStore.listDocuments().length,
+      chunkCount: vectorStore.totalChunks(),
+    },
+    ragStore: {
+      documentCount: ragStore.listDocuments().length,
+      chunkCount: ragStore.totalChunks(),
+      topicCount: getSeedTopics().length,
+    },
     topics: getSeedTopics(),
   });
 });
@@ -164,6 +169,41 @@ router.get("/stats", (_req, res) => {
 router.get("/suggested-questions", (_req, res) => {
   res.json(SUGGESTED_QUESTIONS);
 });
+
+// ── Debug: inspect chunks for a document ─────────────────────────────────────
+
+router.get("/debug/chunks/:docId", (req, res) => {
+  const { docId } = req.params;
+  const chunks = vectorStore.getChunks(docId);
+  const coverage = vectorStore.embeddingCoverage(docId);
+  res.json({ docId, coverage, chunks });
+});
+
+// ── Debug: dry-run retrieval without LLM ─────────────────────────────────────
+
+router.post("/debug/retrieve", async (req, res) => {
+  const { question, grantId } = req.body as { question?: string; grantId?: string };
+  if (!question) {
+    res.status(400).json({ error: "question required" });
+    return;
+  }
+  const documentIds = grantId ? [grantId] : undefined;
+  const chunks = await vectorStore.search(question, 5, { documentIds });
+  res.json({
+    question,
+    documentIds,
+    chunks: chunks.map((c) => ({
+      documentTitle: c.documentTitle,
+      chunkIndex: c.chunkIndex,
+      sectionHint: c.sectionHint,
+      score: c.score,
+      scoreType: c.scoreType,
+      textPreview: c.text.slice(0, 200),
+    })),
+  });
+});
+
+// ── Main /ask handler ─────────────────────────────────────────────────────────
 
 router.post("/ask", async (req, res) => {
   const parsed = AskGrantQuestionBody.safeParse(req.body);
@@ -183,65 +223,97 @@ router.post("/ask", async (req, res) => {
     return;
   }
 
-  // 3. Scope the RAG search:
-  //    - Identified grant → only that grant's PDF chunks
-  //    - General question (no grant detected) → all documents (seed + PDFs)
-  const documentIds = matchedGrant ? [matchedGrant.docId] : undefined;
+  // 3. Retrieve relevant chunks:
+  //    - Named grant → vector store (PDF) scoped to that document
+  //    - General question → fallback to seed knowledge (TF-IDF store)
+  let sourcesPayload: Array<{
+    documentId: string;
+    documentTitle: string;
+    chunkIndex: number;
+    text: string;
+    score: number;
+    sectionHint?: string;
+    scoreType?: string;
+  }>;
 
-  const retrieved = ragStore.search(question, 5, documentIds);
+  let retrieved;
 
-  // 4. Build a grounded prompt with numbered context chunks.
-  const contextBlock = retrieved
+  if (matchedGrant) {
+    retrieved = await vectorStore.search(question, 5, {
+      documentIds: [matchedGrant.docId],
+      minScore: 0.05,
+    });
+    sourcesPayload = retrieved.map((c) => ({
+      documentId: c.documentId,
+      documentTitle: c.documentTitle,
+      chunkIndex: c.chunkIndex,
+      text: c.text,
+      score: c.score,
+      sectionHint: c.sectionHint,
+      scoreType: c.scoreType,
+    }));
+  } else {
+    // General knowledge query → use legacy TF-IDF store (seed docs)
+    const tfRetrieved = ragStore.search(question, 5);
+    sourcesPayload = tfRetrieved.map((c) => ({
+      documentId: c.documentId,
+      documentTitle: c.documentTitle,
+      chunkIndex: c.chunkIndex,
+      text: c.text,
+      score: c.score,
+    }));
+    retrieved = tfRetrieved;
+  }
+
+  // 4. Build the grounded context prompt.
+  const contextBlock = sourcesPayload
     .map(
       (c, i) =>
-        `[Source ${i + 1}] ${c.documentTitle} (chunk ${c.chunkIndex + 1})\n${c.text}`,
+        `[Source ${i + 1}] ${c.documentTitle}${
+          c.sectionHint ? ` — ${c.sectionHint}` : ""
+        } (chunk ${c.chunkIndex + 1})\n${c.text}`,
     )
     .join("\n\n");
 
-  const userPrompt = retrieved.length
-    ? `Question: ${question}\n\nContext:\n${contextBlock}`
-    : `Question: ${question}\n\nContext: (no relevant context was found in the knowledge base)`;
+  // 5. Decide response path.
+  if (sourcesPayload.length === 0) {
+    const contactBlock = matchedGrant
+      ? `For assistance, please contact the program directly:\n\n${matchedGrant.contact}`
+      : `Please reach out to the relevant program directly:\n\n${ALL_CONTACT_INFO}`;
 
-  const sourcesPayload = retrieved.map((c) => ({
-    documentId: c.documentId,
-    documentTitle: c.documentTitle,
-    chunkIndex: c.chunkIndex,
-    text: c.text,
-    score: c.score,
-  }));
+    res.json({
+      answer: `I could not find a reliable answer in the knowledge base for that question.\n\n${contactBlock}`,
+      sources: [],
+    });
+    return;
+  }
+
+  const userPrompt = `Question: ${question}\n\nContext:\n${contextBlock}`;
 
   try {
-    // 5. Generate the answer using Gemini, grounded on retrieved context.
+    // 6. Generate the answer using Gemini, grounded on retrieved context.
     const answer = await generateText(SYSTEM_PROMPT, userPrompt);
     res.json({ answer, sources: sourcesPayload });
   } catch (err) {
-    req.log.info({ err }, "Ask: AI unavailable, returning RAG-only fallback");
+    req.log.info({ err }, "Ask: AI unavailable — returning formatted RAG fallback");
 
-    let answer: string;
-    if (retrieved.length > 0) {
-      const excerpts = retrieved
-        .slice(0, 3)
-        .map(
-          (c, i) =>
-            `**[${i + 1}] ${c.documentTitle}**\n${c.text.slice(0, 500)}`,
-        )
-        .join("\n\n");
-      const contactBlock = matchedGrant
-        ? matchedGrant.contact
-        : `_For more information, contact the relevant program directly:_\n\n${CONTACT_INFO}`;
-      answer =
-        `Here is what I found in the knowledge base:\n\n${excerpts}\n\n` +
-        contactBlock;
-    } else {
-      const contactBlock = matchedGrant
-        ? `For assistance, please reach out directly:\n\n${matchedGrant.contact}`
-        : `Please reach out to the relevant program directly:\n\n${CONTACT_INFO}`;
-      answer =
-        `I don't have enough information to answer that question. ` +
-        contactBlock;
-    }
+    // Fallback: return the most relevant chunks as a readable answer
+    const excerpts = sourcesPayload
+      .slice(0, 3)
+      .map(
+        (c, i) =>
+          `**[${i + 1}] ${c.documentTitle}${c.sectionHint ? ` — ${c.sectionHint}` : ""}**\n${c.text.slice(0, 600)}`,
+      )
+      .join("\n\n---\n\n");
 
-    res.json({ answer, sources: sourcesPayload });
+    const contactNote = matchedGrant
+      ? `\n\n_For questions not covered above, contact the program directly:_\n\n${matchedGrant.contact}`
+      : `\n\n_For a more detailed answer, contact the relevant program:_\n\n${ALL_CONTACT_INFO}`;
+
+    res.json({
+      answer: `Here is the most relevant information I found:\n\n${excerpts}${contactNote}`,
+      sources: sourcesPayload,
+    });
   }
 });
 
