@@ -18,9 +18,16 @@ localPort = 21637
 run = "pnpm --filter @workspace/sj-311-search run dev"
 
 [services.production]
-build = [ "pnpm", "--filter", "@workspace/sj-311-search", "run", "build" ]
 publicDir = "artifacts/sj-311-search/dist/public"
 serve = "static"
+
+[services.production.build]
+args = ["pnpm", "--filter", "@workspace/sj-311-search", "run", "build"]
+
+[services.production.build.env]
+PORT = "21637"
+BASE_PATH = "/"
+NODE_ENV = "production"
 
 [[services.production.rewrites]]
 from = "/*"

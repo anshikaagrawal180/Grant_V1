@@ -18,9 +18,16 @@ localPort = 23073
 run = "pnpm --filter @workspace/grant-assistant run dev"
 
 [services.production]
-build = [ "pnpm", "--filter", "@workspace/grant-assistant", "run", "build" ]
 publicDir = "artifacts/grant-assistant/dist/public"
 serve = "static"
+
+[services.production.build]
+args = ["pnpm", "--filter", "@workspace/grant-assistant", "run", "build"]
+
+[services.production.build.env]
+PORT = "23073"
+BASE_PATH = "/grant-assistant/"
+NODE_ENV = "production"
 
 [[services.production.rewrites]]
 from = "/*"
